@@ -5,14 +5,14 @@
     <div>
         <h2 style="margin:0 0 4px; font-size:20px; font-weight:800; display:flex; align-items:center; gap:8px;">
             <i class="fas fa-file-pen" style="color:var(--accent);"></i>
-            {% if mode == "create" %}새 페이지 작성{% else %}페이지 수정: {{ page.title }}{% endif %}
+            {% if mode == "create" %}새 페이지 작성{% else %}페이지 수정: {{ page.title if page is defined else "" }}{% endif %}
         </h2>
         <p style="margin:0; font-size:13px; color:var(--muted);">
             HTML 태그 및 서식을 자유롭게 사용하여 독립 페이지 콘텐츠를 구성할 수 있습니다.
         </p>
     </div>
     <div style="display:flex; gap:8px;">
-        {% if mode == "edit" %}
+        {% if mode == "edit" and page is defined %}
         <a href="/page/{{ page.slug }}" target="_blank" class="btn" style="color:var(--accent); border-color:var(--accent);">
             <i class="fas fa-arrow-up-right-from-square"></i> 페이지 보기
         </a>
@@ -23,7 +23,7 @@
     </div>
 </div>
 
-<form action="{% if mode == 'create' %}/admin/pages/create{% else %}/admin/pages/edit/{{ page.slug }}{% endif %}" method="post">
+<form action="{% if mode == 'create' %}/admin/pages/create{% else %}/admin/pages/edit/{{ page.slug if page is defined else '' }}{% endif %}" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token | default('') }}">
     
     <div class="card">
@@ -32,7 +32,7 @@
                 <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--text);">
                     페이지 제목 <span style="color:#ef4444;">*</span>
                 </label>
-                <input type="text" name="title" id="page_title" class="input" style="width:100%;" value="{{ page.title | default('') }}" placeholder="예: 서비스 이용약관, 회사소개" required>
+                <input type="text" name="title" id="page_title" class="input" style="width:100%;" value="{{ page.title if page is defined else '' }}" placeholder="예: 서비스 이용약관, 회사소개" required>
             </div>
             <div>
                 <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--text);">
@@ -40,7 +40,7 @@
                 </label>
                 <div style="display:flex; align-items:center;">
                     <span style="background:var(--input-bg); border:1px solid var(--btn-border); border-right:none; padding:8px 10px; font-size:13px; color:var(--muted); border-radius:6px 0 0 6px;">/page/</span>
-                    <input type="text" name="slug" id="page_slug" class="input" style="flex:1; border-radius:0 6px 6px 0; font-family:monospace;" value="{{ page.slug | default('') }}" placeholder="about-us" pattern="[a-zA-Z0-9_-]+" {% if mode == "edit" %}readonly style="background:var(--surface); cursor:not-allowed;"{% else %}required{% endif %}>
+                    <input type="text" name="slug" id="page_slug" class="input" style="flex:1; border-radius:0 6px 6px 0; font-family:monospace;" value="{{ page.slug if page is defined else '' }}" placeholder="about-us" pattern="[a-zA-Z0-9_-]+" {% if mode == "edit" %}readonly style="background:var(--surface); cursor:not-allowed;"{% else %}required{% endif %}>
                 </div>
                 <small style="color:var(--muted); font-size:11px; margin-top:4px; display:block;">영문, 숫자, 하이픈(-), 언더바(_)만 사용 가능합니다.</small>
             </div>
@@ -49,7 +49,7 @@
                     공개 상태
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:8px; margin-top:6px; cursor:pointer;">
-                    <input type="checkbox" name="is_published" value="1" {% if mode == "create" or page.is_published == 1 %}checked{% endif %} style="width:18px; height:18px; accent-color:var(--accent);">
+                    <input type="checkbox" name="is_published" value="1" {% if mode == "create" or (page is defined and page.is_published == 1) %}checked{% endif %} style="width:18px; height:18px; accent-color:var(--accent);">
                     <span style="font-size:13px; font-weight:600;">웹사이트에 즉시 공개</span>
                 </label>
             </div>
@@ -68,7 +68,7 @@
                     <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('hr')">구분선</button>
                 </div>
             </div>
-            <textarea name="content_html" id="content_html" class="input" rows="18" style="width:100%; height:auto; min-height:420px; font-family:Consolas, 'Courier New', monospace; font-size:13px; line-height:1.6;" placeholder="<p>페이지 내용을 입력하세요...</p>" required>{{ page.content_html | default('') }}</textarea>
+            <textarea name="content_html" id="content_html" class="input" rows="18" style="width:100%; height:auto; min-height:420px; font-family:Consolas, 'Courier New', monospace; font-size:13px; line-height:1.6;" placeholder="<p>페이지 내용을 입력하세요...</p>" required>{{ page.content_html if page is defined else '' }}</textarea>
         </div>
 
         <div style="margin-top:24px; display:flex; gap:12px; align-items:center;">

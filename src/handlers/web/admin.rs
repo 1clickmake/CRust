@@ -1127,6 +1127,12 @@ pub async fn page_create_page(
         "admin/pages/form.html",
         context! {
             mode => "create",
+            page => context! {
+                slug => "",
+                title => "",
+                content_html => "",
+                is_published => 1,
+            },
             ..base
         },
     )?;
