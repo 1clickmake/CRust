@@ -85,20 +85,46 @@
                             </div>
                         </div>
                     </div>
-                    <a href="/member/memo" class="btn btn-icon" title="{{ t('memo.title') }}">
-                        <i class="fas fa-envelope"></i>
-                    </a>
-                    <a href="/member/profile" class="btn">
-                        <i class="fas fa-user"></i> {{ current_user.mb_name }}
-                        <span style="opacity:0.75;">(Lv.{{ current_user.mb_level }} · {{ current_user.mb_point | comma }}P)</span>
-                    </a>
-                    {% if current_user.mb_level >= 10 %}
-                    <a href="/admin" class="btn btn-primary"><i class="fas fa-sliders"></i> {{ t("common.dashboard") }}</a>
-                    {% endif %}
-                    <form action="/member/logout" method="post" style="display:inline;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" class="btn">{{ t("common.logout") }}</button>
-                    </form>
+                    <div class="user-menu-wrapper" id="rb-user-wrapper">
+                        <button type="button" class="btn user-menu-btn" id="rb-user-btn" aria-haspopup="true" aria-expanded="false" onclick="rbToggleUserDropdown(event)">
+                            <i class="fas fa-circle-user"></i>
+                            <span class="user-menu-name">{{ current_user.mb_name }}</span>
+                            <i class="fas fa-chevron-down user-menu-caret"></i>
+                        </button>
+                        <div class="user-dropdown" id="rb-user-dropdown">
+                            <div class="user-dropdown-header">
+                                <div class="user-dropdown-name">{{ current_user.mb_name }}</div>
+                                <div class="user-dropdown-meta">
+                                    <span class="user-dropdown-badge">Lv.{{ current_user.mb_level }}</span>
+                                    <span class="user-dropdown-point">{{ current_user.mb_point | comma }}P</span>
+                                </div>
+                            </div>
+                            <div class="user-dropdown-menu">
+                                <a href="/member/profile" class="user-dropdown-item">
+                                    <i class="fas fa-user"></i>
+                                    <span>{{ t("member.profile") | default("마이페이지") }}</span>
+                                </a>
+                                <a href="/member/memo" class="user-dropdown-item">
+                                    <i class="fas fa-envelope"></i>
+                                    <span>{{ t("memo.title") | default("쪽지함") }}</span>
+                                </a>
+                                {% if current_user.mb_level >= 10 %}
+                                <a href="/admin" class="user-dropdown-item user-dropdown-admin">
+                                    <i class="fas fa-sliders"></i>
+                                    <span>{{ t("common.dashboard") }}</span>
+                                </a>
+                                {% endif %}
+                                <div class="user-dropdown-divider"></div>
+                                <form action="/member/logout" method="post" class="user-dropdown-logout-form">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="user-dropdown-item user-dropdown-logout-btn">
+                                        <i class="fas fa-arrow-right-from-bracket"></i>
+                                        <span>{{ t("common.logout") }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 {% else %}
                     <a href="/member/login" class="btn">{{ t("common.login") }}</a>
                     <a href="/member/register" class="btn btn-primary">{{ t("common.register") }}</a>
@@ -244,10 +270,31 @@
         });
     };
 
+    window.rbToggleUserDropdown = function(ev) {
+        ev.stopPropagation();
+        var wrap = document.getElementById('rb-user-wrapper');
+        var dd = document.getElementById('rb-user-dropdown');
+        var btn = document.getElementById('rb-user-btn');
+        if (!dd) return;
+        var willOpen = !dd.classList.contains('open');
+        dd.classList.toggle('open', willOpen);
+        if (wrap) wrap.classList.toggle('open', willOpen);
+        if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        if (dropdown && willOpen) dropdown.classList.remove('open');
+    };
+
     document.addEventListener('click', function(ev) {
         var wrap = document.getElementById('rb-noti-wrapper');
         if (dropdown && wrap && !wrap.contains(ev.target)) {
             dropdown.classList.remove('open');
+        }
+        var userWrap = document.getElementById('rb-user-wrapper');
+        var userDd = document.getElementById('rb-user-dropdown');
+        var userBtn = document.getElementById('rb-user-btn');
+        if (userDd && userWrap && !userWrap.contains(ev.target)) {
+            userDd.classList.remove('open');
+            userWrap.classList.remove('open');
+            if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
         }
     });
 
