@@ -314,5 +314,191 @@
 })();
 </script>
 {% endif %}
+
+<!-- Floating GitHub Sponsor Banner (Right-Bottom Sticky) -->
+<aside id="crust-sponsor-floating" class="crust-sponsor-banner" aria-label="GitHub Sponsors">
+    <div class="crust-sponsor-inner">
+        <a href="https://github.com/sponsors/1clickmake" target="_blank" rel="noopener noreferrer" class="crust-sponsor-link" title="GitHub에서 CRust 후원하기">
+            <div class="crust-sponsor-icon-wrap">
+                <i class="fab fa-github crust-sponsor-gh"></i>
+                <i class="fas fa-heart crust-sponsor-heart"></i>
+            </div>
+            <div class="crust-sponsor-text">
+                <span class="crust-sponsor-title">Sponsor CRust</span>
+                <span class="crust-sponsor-sub"><i class="fas fa-heart"></i> GitHub Sponsors</span>
+            </div>
+            <i class="fas fa-arrow-up-right-from-square crust-sponsor-arrow"></i>
+        </a>
+        <button type="button" class="crust-sponsor-close" onclick="rbCloseSponsorBanner(event)" title="닫기" aria-label="닫기">
+            <i class="fas fa-xmark"></i>
+        </button>
+    </div>
+</aside>
+
+<style>
+.crust-sponsor-banner {
+    position: fixed;
+    right: 24px;
+    bottom: 28px;
+    z-index: 9990;
+    font-family: inherit;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+}
+.crust-sponsor-inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid rgba(234, 74, 170, 0.4);
+    box-shadow: 0 8px 24px -4px rgba(234, 74, 170, 0.25), 0 4px 12px rgba(0, 0, 0, 0.08);
+    border-radius: 9999px;
+    padding: 6px 14px 6px 8px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: all 0.25s ease;
+}
+[data-theme="dark"] .crust-sponsor-inner {
+    background: rgba(30, 41, 59, 0.88);
+    border-color: rgba(234, 74, 170, 0.5);
+    box-shadow: 0 8px 24px -4px rgba(234, 74, 170, 0.35), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.crust-sponsor-inner:hover {
+    transform: translateY(-3px) scale(1.02);
+    border-color: #ea4aaa;
+    box-shadow: 0 12px 30px -4px rgba(234, 74, 170, 0.4), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+.crust-sponsor-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+}
+.crust-sponsor-icon-wrap {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #24292f 0%, #0d1117 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 19px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    flex-shrink: 0;
+}
+[data-theme="dark"] .crust-sponsor-icon-wrap {
+    background: linear-gradient(135deg, #30363d 0%, #161b22 100%);
+}
+.crust-sponsor-heart {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    font-size: 13px;
+    color: #ea4aaa;
+    background: var(--card-bg, #ffffff);
+    border-radius: 50%;
+    padding: 2px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    animation: crustHeartPulse 1.8s ease-in-out infinite;
+}
+[data-theme="dark"] .crust-sponsor-heart {
+    background: #1e293b;
+}
+@keyframes crustHeartPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.22); }
+}
+.crust-sponsor-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+.crust-sponsor-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text, #111827);
+    letter-spacing: -0.2px;
+}
+.crust-sponsor-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ea4aaa;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.crust-sponsor-sub i {
+    font-size: 9px;
+}
+.crust-sponsor-arrow {
+    font-size: 11px;
+    color: var(--muted, #6b7280);
+    margin-left: 2px;
+    transition: transform 0.2s ease, color 0.2s ease;
+}
+.crust-sponsor-inner:hover .crust-sponsor-arrow {
+    transform: translate(2px, -2px);
+    color: #ea4aaa;
+}
+.crust-sponsor-close {
+    background: transparent;
+    border: none;
+    color: var(--muted, #9ca3af);
+    font-size: 12px;
+    padding: 4px;
+    margin-left: 6px;
+    cursor: pointer;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.6;
+    transition: opacity 0.2s, background 0.2s;
+}
+.crust-sponsor-close:hover {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--text, #111827);
+}
+@media (max-width: 640px) {
+    .crust-sponsor-banner {
+        right: 16px;
+        bottom: 20px;
+    }
+    .crust-sponsor-inner {
+        padding: 6px 10px 6px 6px;
+    }
+    .crust-sponsor-title {
+        font-size: 12.5px;
+    }
+    .crust-sponsor-sub {
+        font-size: 10px;
+    }
+}
+</style>
+
+<script>
+(function() {
+    try {
+        if (sessionStorage.getItem('crust_sponsor_closed') === '1') {
+            var el = document.getElementById('crust-sponsor-floating');
+            if (el) el.style.display = 'none';
+        }
+    } catch (e) {}
+    window.rbCloseSponsorBanner = function(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        var el = document.getElementById('crust-sponsor-floating');
+        if (el) {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(12px) scale(0.95)';
+            setTimeout(function() { el.style.display = 'none'; }, 250);
+        }
+        try { sessionStorage.setItem('crust_sponsor_closed', '1'); } catch (err) {}
+    };
+})();
+</script>
+
 </body>
 </html>
