@@ -1,5 +1,10 @@
 {% extends "admin/layout.html" %}
 
+{% block head_extra %}
+<link rel="stylesheet" href="/static/editor/asamiya/asamiya-editor.css">
+<script src="/static/editor/asamiya/asamiya-editor.js"></script>
+{% endblock %}
+
 {% block content %}
 <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
     <div>
@@ -8,7 +13,7 @@
             {% if mode == "create" %}새 페이지 작성{% else %}페이지 수정: {{ page.title if page is defined else "" }}{% endif %}
         </h2>
         <p style="margin:0; font-size:13px; color:var(--muted);">
-            HTML 태그 및 서식을 자유롭게 사용하여 독립 페이지 콘텐츠를 구성할 수 있습니다.
+            게시판과 동일한 스마트 리치 에디터(Asamiya Editor)를 통해 서식 작성, 이미지/파일 첨부, HTML 소스 편집을 지원합니다.
         </p>
     </div>
     <div style="display:flex; gap:8px;">
@@ -23,7 +28,7 @@
     </div>
 </div>
 
-<form action="{% if mode == 'create' %}/admin/pages/create{% else %}/admin/pages/edit/{{ page.slug if page is defined else '' }}{% endif %}" method="post">
+<form action="{% if mode == 'create' %}/admin/pages/create{% else %}/admin/pages/edit/{{ page.slug if page is defined else '' }}{% endif %}" method="post" onsubmit="return handlePageSubmit();">
     <input type="hidden" name="csrf_token" value="{{ csrf_token | default('') }}">
     
     <div class="card">
@@ -56,19 +61,11 @@
         </div>
 
         <div style="margin-top:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <label style="font-size:13px; font-weight:700; color:var(--text); margin:0;">
-                    페이지 본문 (HTML) <span style="color:#ef4444;">*</span>
-                </label>
-                <div style="display:flex; gap:6px;">
-                    <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('h3')">H3</button>
-                    <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('p')">문단</button>
-                    <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('strong')">굵게</button>
-                    <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('ul')">목록</button>
-                    <button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="rbInsertHtmlTag('hr')">구분선</button>
-                </div>
-            </div>
-            <textarea name="content_html" id="content_html" class="input" rows="18" style="width:100%; height:auto; min-height:420px; font-family:Consolas, 'Courier New', monospace; font-size:13px; line-height:1.6;" placeholder="<p>페이지 내용을 입력하세요...</p>" required>{{ page.content_html if page is defined else '' }}</textarea>
+            <label style="font-size:13px; font-weight:700; color:var(--text); margin-bottom:8px; display:block;">
+                페이지 본문 에디터 <span style="color:#ef4444;">*</span>
+            </label>
+            <textarea id="content_html" name="content_html" style="display:none;">{{ page.content_html if page is defined else '' }}</textarea>
+            <div id="asamiya-container-content_html"></div>
         </div>
 
         <div style="margin-top:24px; display:flex; gap:12px; align-items:center;">
@@ -83,6 +80,34 @@
 </form>
 
 <script>
+    var asamiyaEditorUploadUrl = "/api/editor/upload";
+    var asamiyaEditorFileUploadUrl = "/api/editor/file-upload";
+    var asamiyaCsrfToken = "{{ csrf_token | default('') }}";
+    var asamiyaEditors = {};
+
+    document.addEventListener("DOMContentLoaded", function() {
+        asamiyaEditors["content_html"] = new AsamiyaEditor("#asamiya-container-content_html", {
+            placeholder: "여기에 페이지 내용을 자유롭게 작성하거나 이미지/파일을 드래그해서 놓아보세요...",
+            height: "520px"
+        });
+        var initial = document.getElementById("content_html").value;
+        if (initial) {
+            asamiyaEditors["content_html"].setHTML(initial);
+        }
+    });
+
+    function handlePageSubmit() {
+        if (asamiyaEditors["content_html"]) {
+            var html = asamiyaEditors["content_html"].getHTML();
+            if (!html || html.trim() === "" || html === "<p><br></p>" || html === "<br>") {
+                alert("본문 내용을 입력해 주세요.");
+                return false;
+            }
+            document.getElementById("content_html").value = html;
+        }
+        return true;
+    }
+
     {% if mode == "create" %}
     // 슬러그 자동 생성 (제목 입력 시)
     var titleEl = document.getElementById('page_title');
@@ -101,26 +126,5 @@
         });
     }
     {% endif %}
-
-    function rbInsertHtmlTag(tag) {
-        var textarea = document.getElementById('content_html');
-        if (!textarea) return;
-        var start = textarea.selectionStart;
-        var end = textarea.selectionEnd;
-        var text = textarea.value;
-        var selected = text.substring(start, end);
-        var replacement = '';
-        if (tag === 'hr') {
-            replacement = '<hr>\n';
-        } else if (tag === 'ul') {
-            replacement = '<ul>\n  <li>' + (selected || '항목 1') + '</li>\n  <li>항목 2</li>\n</ul>\n';
-        } else {
-            replacement = '<' + tag + '>' + (selected || '텍스트') + '</' + tag + '>';
-        }
-        textarea.value = text.substring(0, start) + replacement + text.substring(end);
-        textarea.focus();
-        textarea.selectionStart = start + replacement.length;
-        textarea.selectionEnd = start + replacement.length;
-    }
 </script>
 {% endblock %}
