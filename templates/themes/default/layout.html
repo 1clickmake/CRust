@@ -140,6 +140,11 @@
 
 <footer class="footer">
     <div class="container">
+        <div style="margin-bottom:8px; display:flex; gap:12px; justify-content:center; font-size:13px;">
+            <a href="/page/terms" style="color:var(--text); text-decoration:none; font-weight:500;">{{ t("common.terms") | default("이용약관") }}</a>
+            <span style="opacity:0.4;">·</span>
+            <a href="/page/privacy" style="color:var(--text); text-decoration:none; font-weight:700;">{{ t("common.privacy") | default("개인정보처리방침") }}</a>
+        </div>
         <strong>{{ site_title }}</strong> · Powered by CRust (Axum + SQLite FTS5 + MiniJinja + CRust_Editor) · {{ t("common.active_theme") }}: <code>{{ current_theme }}</code>
     </div>
 </footer>

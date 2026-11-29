@@ -83,5 +83,98 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         tracing::info!("초기 게시판(notice, free) 및 환영 공지글을 생성했습니다.");
     }
 
+    // 3. Seed initial custom pages (이용약관, 개인정보처리방침) if not present
+    seed_default_custom_pages(pool).await?;
+
     Ok(())
+}
+
+async fn seed_default_custom_pages(pool: &SqlitePool) -> Result<(), Box<dyn std::error::Error>> {
+    // 1. terms (이용약관)
+    let terms_exists: Option<(String,)> = sqlx::query_as("SELECT slug FROM custom_pages WHERE slug = 'terms'")
+        .fetch_optional(pool)
+        .await?;
+    if terms_exists.is_none() {
+        let old_stip: Option<(String,)> = sqlx::query_as("SELECT cf_value FROM site_configs WHERE cf_key = 'stipulation'")
+            .fetch_optional(pool)
+            .await?;
+        let terms_html = if let Some((stip,)) = old_stip {
+            if !stip.trim().is_empty() {
+                format!("<p style=\"white-space: pre-wrap; line-height: 1.7;\">{}</p>", ammonia::clean(&stip))
+            } else {
+                default_terms_html()
+            }
+        } else {
+            default_terms_html()
+        };
+
+        sqlx::query(
+            "INSERT INTO custom_pages (slug, title, content_html, is_published, created_at, updated_at)
+             VALUES ('terms', '서비스 이용약관', ?, 1, datetime('now','localtime'), datetime('now','localtime'))",
+        )
+        .bind(terms_html)
+        .execute(pool)
+        .await?;
+        tracing::info!("기본 이용약관 페이지(/page/terms)를 등록했습니다.");
+    }
+
+    // 2. privacy (개인정보처리방침)
+    let privacy_exists: Option<(String,)> = sqlx::query_as("SELECT slug FROM custom_pages WHERE slug = 'privacy'")
+        .fetch_optional(pool)
+        .await?;
+    if privacy_exists.is_none() {
+        let old_priv: Option<(String,)> = sqlx::query_as("SELECT cf_value FROM site_configs WHERE cf_key = 'privacy'")
+            .fetch_optional(pool)
+            .await?;
+        let privacy_html = if let Some((priv_text,)) = old_priv {
+            if !priv_text.trim().is_empty() {
+                format!("<p style=\"white-space: pre-wrap; line-height: 1.7;\">{}</p>", ammonia::clean(&priv_text))
+            } else {
+                default_privacy_html()
+            }
+        } else {
+            default_privacy_html()
+        };
+
+        sqlx::query(
+            "INSERT INTO custom_pages (slug, title, content_html, is_published, created_at, updated_at)
+             VALUES ('privacy', '개인정보처리방침', ?, 1, datetime('now','localtime'), datetime('now','localtime'))",
+        )
+        .bind(privacy_html)
+        .execute(pool)
+        .await?;
+        tracing::info!("기본 개인정보처리방침 페이지(/page/privacy)를 등록했습니다.");
+    }
+
+    Ok(())
+}
+
+fn default_terms_html() -> String {
+    r#"<h3>제1조 (목적)</h3>
+<p>본 약관은 회사가 제공하는 커뮤니티 및 제반 서비스(이하 '서비스')의 이용과 관련하여 회사와 회원 간의 권리, 의무 및 책임사항을 규정함을 목적으로 합니다.</p>
+
+<h3>제2조 (회원의 권리와 의무)</h3>
+<ul>
+    <li>회원은 관계법령, 본 약관의 규정, 이용안내 및 서비스와 관련하여 공지한 주의사항 등을 준수하여야 합니다.</li>
+    <li>회원은 아이디와 비밀번호를 안전하게 관리할 책임이 있으며, 타인에게 양도하거나 대여할 수 없습니다.</li>
+    <li>타인의 명예를 훼손하거나 불법적인 게시물을 작성하는 행위는 엄격히 금지됩니다.</li>
+</ul>
+
+<h3>제3조 (서비스의 제공 및 변경)</h3>
+<p>회사는 안정적인 서비스 제공을 위해 최선을 다하며, 시스템 점검 또는 기술적 필요에 따라 서비스의 일부를 변경하거나 일시 중단할 수 있습니다.</p>"#.to_string()
+}
+
+fn default_privacy_html() -> String {
+    r#"<h3>1. 개인정보의 수집 및 이용 목적</h3>
+<p>회사는 회원가입, 원활한 고객상담, 각종 서비스의 제공을 위해 최초 회원가입 시 아래와 같은 개인정보를 수집하고 있습니다.</p>
+<ul>
+    <li><strong>수집 항목:</strong> 아이디, 비밀번호, 닉네임, 이메일 주소, 접속 IP, 서비스 이용 기록</li>
+    <li><strong>이용 목적:</strong> 회원 식별, 부정 이용 방지, 알림 발송 및 커뮤니티 서비스 제공</li>
+</ul>
+
+<h3>2. 개인정보의 보유 및 이용 기간</h3>
+<p>회원의 개인정보는 원칙적으로 회원 탈퇴 시 지체 없이 파기합니다. 단, 관계법령의 규정에 의하여 보존할 필요가 있는 경우 법령이 정한 기간 동안 안전하게 보관합니다.</p>
+
+<h3>3. 이용자의 권리와 행사 방법</h3>
+<p>회원은 언제든지 자신의 개인정보를 열람, 수정하거나 탈퇴(삭제)를 요청할 수 있습니다.</p>"#.to_string()
 }

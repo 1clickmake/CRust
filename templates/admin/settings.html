@@ -199,15 +199,14 @@
                 <input type="text" name="prohibit_id" value="{{ settings.prohibit_id }}" class="input">
             </div>
         </div>
-        <div class="set-grid" style="margin-top:16px;">
-            <div class="set-field">
-                <label>{{ t("admin.stipulation_label") }}</label>
-                <textarea name="stipulation" rows="4" class="input" style="height:auto;">{{ settings.stipulation }}</textarea>
+        <div style="margin-top:16px; background:var(--input-bg); border:1px dashed var(--border); border-radius:8px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-size:13px; color:var(--text);">
+                <i class="fas fa-circle-info" style="color:var(--accent); margin-right:6px;"></i>
+                회원가입 <strong>이용약관</strong> 및 <strong>개인정보처리방침</strong>은 <strong style="color:var(--accent);">페이지 관리(/admin/pages)</strong>에서 정식 웹페이지로 세련되게 작성 및 편집할 수 있습니다.
             </div>
-            <div class="set-field">
-                <label>{{ t("admin.privacy_label") }}</label>
-                <textarea name="privacy" rows="4" class="input" style="height:auto;">{{ settings.privacy }}</textarea>
-            </div>
+            <a href="/admin/pages" class="btn" style="padding:6px 14px; font-size:12px; white-space:nowrap;">
+                <i class="fas fa-arrow-up-right-from-square"></i> 페이지 관리 바로가기
+            </a>
         </div>
     </div>
 

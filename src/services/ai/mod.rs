@@ -168,15 +168,7 @@ pub struct AiBackupRow {
     pub rolled_back_at: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
-pub struct CustomPage {
-    pub slug: String,
-    pub title: String,
-    pub content_html: String,
-    pub is_published: i64,
-    pub created_at: String,
-    pub updated_at: String,
-}
+pub use crate::models::page::CustomPage;
 
 const ALLOWED_FILE_EXTENSIONS: &[&str] = &["html", "css", "js", "toml", "json", "txt", "md"];
 

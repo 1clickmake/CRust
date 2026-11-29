@@ -1,0 +1,86 @@
+{% extends "admin/layout.html" %}
+
+{% block content %}
+<div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+        <h2 style="margin:0 0 4px; font-size:20px; font-weight:800; display:flex; align-items:center; gap:8px;">
+            <i class="fas fa-file-lines" style="color:var(--accent);"></i> {{ t("admin.nav_pages") | default("페이지 관리") }}
+        </h2>
+        <p style="margin:0; font-size:13px; color:var(--muted);">
+            이용약관, 개인정보처리방침, 회사소개 등 독립된 정적 웹페이지(CMS)를 생성하고 관리합니다.
+        </p>
+    </div>
+    <a href="/admin/pages/create" class="btn btn-primary" style="padding:9px 16px;">
+        <i class="fas fa-plus"></i> {{ t("admin.pages_new") | default("새 페이지 만들기") }}
+    </a>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr style="background:var(--input-bg);">
+                    <th style="padding:14px 16px; width:180px;">슬러그 (URL)</th>
+                    <th style="padding:14px 16px;">페이지 제목</th>
+                    <th style="padding:14px 16px; width:100px; text-align:center;">상태</th>
+                    <th style="padding:14px 16px; width:160px;">최종 수정일</th>
+                    <th style="padding:14px 16px; width:180px; text-align:center;">관리</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in pages %}
+                <tr>
+                    <td style="padding:12px 16px;">
+                        <a href="/page/{{ p.slug }}" target="_blank" style="color:var(--accent); text-decoration:none; font-family:monospace; font-size:13px; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
+                            /page/{{ p.slug }} <i class="fas fa-arrow-up-right-from-square" style="font-size:10px;"></i>
+                        </a>
+                    </td>
+                    <td style="padding:12px 16px;">
+                        <span style="font-weight:600; font-size:14px;">{{ p.title }}</span>
+                        {% if p.slug == "terms" or p.slug == "privacy" %}
+                        <span style="font-size:11px; padding:2px 6px; border-radius:4px; background:rgba(56, 189, 248, 0.15); color:var(--accent); font-weight:700; margin-left:6px;">기본 약관</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px 16px; text-align:center;">
+                        {% if p.is_published == 1 %}
+                        <span style="display:inline-block; font-size:11px; padding:2px 8px; border-radius:9999px; background:#10b981; color:#fff; font-weight:700;">공개</span>
+                        {% else %}
+                        <span style="display:inline-block; font-size:11px; padding:2px 8px; border-radius:9999px; background:var(--muted); color:#fff; font-weight:700;">비공개</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding:12px 16px; color:var(--muted); font-size:12px;">
+                        {{ p.updated_at }}
+                    </td>
+                    <td style="padding:12px 16px; text-align:center;">
+                        <div style="display:inline-flex; gap:6px; align-items:center;">
+                            <a href="/admin/pages/edit/{{ p.slug }}" class="btn" style="padding:4px 10px; font-size:12px;">
+                                <i class="fas fa-pen-to-square"></i> 수정
+                            </a>
+                            {% if p.slug != "terms" and p.slug != "privacy" %}
+                            <form action="/admin/pages/delete/{{ p.slug }}" method="post" style="margin:0; display:inline;" onsubmit="return confirm('정말 이 페이지를 삭제하시겠습니까?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token | default('') }}">
+                                <button type="submit" class="btn" style="padding:4px 10px; font-size:12px; color:#ef4444; border-color:rgba(239, 68, 68, 0.3);">
+                                    <i class="fas fa-trash-can"></i> 삭제
+                                </button>
+                            </form>
+                            {% else %}
+                            <button type="button" class="btn" style="padding:4px 10px; font-size:12px; opacity:0.4; cursor:not-allowed;" title="기본 약관 페이지는 삭제할 수 없습니다." disabled>
+                                <i class="fas fa-lock"></i> 고정
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if pages | length == 0 %}
+                <tr>
+                    <td colspan="5" style="padding:48px; text-align:center; color:var(--muted);">
+                        등록된 페이지가 없습니다. 상단의 '새 페이지 만들기'를 통해 생성해 보세요.
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

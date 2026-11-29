@@ -108,12 +108,27 @@ pub async fn register_page(
         build_base_context(&state, &auth, Some(csrf), q.preview_theme.as_deref()).await?;
 
     let tpl = theme_service::resolve_template(&theme, "member/register.html");
+
+    let terms_row: Option<(String,)> = sqlx::query_as("SELECT content_html FROM custom_pages WHERE slug = 'terms' AND is_published = 1")
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+    let privacy_row: Option<(String,)> = sqlx::query_as("SELECT content_html FROM custom_pages WHERE slug = 'privacy' AND is_published = 1")
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+
+    let stipulation = terms_row.map(|(html,)| html).unwrap_or_else(|| settings.stipulation.clone());
+    let privacy = privacy_row.map(|(html,)| html).unwrap_or_else(|| settings.privacy.clone());
+
     let html = state.render_template(
         &tpl,
         context! {
             allow_register => settings.allow_register,
-            stipulation => settings.stipulation,
-            privacy => settings.privacy,
+            stipulation => stipulation,
+            privacy => privacy,
             ..base
         },
     )?;

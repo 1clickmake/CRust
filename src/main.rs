@@ -112,6 +112,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Admin Dashboard
         .route("/admin", get(web::admin::dashboard))
         .route("/admin/settings", get(web::admin::settings_page).post(web::admin::settings_update))
+        .route("/admin/pages", get(web::admin::pages_list))
+        .route("/admin/pages/create", get(web::admin::page_create_page).post(web::admin::page_create_submit))
+        .route("/admin/pages/edit/{slug}", get(web::admin::page_edit_page).post(web::admin::page_edit_submit))
+        .route("/admin/pages/delete/{slug}", post(web::admin::page_delete_submit))
         .route("/admin/oauth", get(web::oauth::admin_oauth_page))
         .route("/admin/oauth/save", post(web::oauth::admin_oauth_save))
         .route("/admin/themes", get(web::admin::themes_page))

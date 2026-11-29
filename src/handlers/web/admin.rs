@@ -965,6 +965,8 @@ pub async fn settings_update(
         return Err(AppError::BadRequest("홈페이지 제목을 입력해주세요.".into()));
     }
 
+    let cur_settings = settings_service::load_all(&state.db).await;
+
     let s = settings_service::SiteSettings {
         site_title: site_title.to_string(),
         site_description: form.site_description.unwrap_or_default().trim().to_string(),
@@ -988,8 +990,8 @@ pub async fn settings_update(
         allow_register: form.allow_register.is_some(),
         register_level: form.register_level.clamp(1, 10),
         prohibit_id: form.prohibit_id.unwrap_or_default(),
-        stipulation: form.stipulation.unwrap_or_default(),
-        privacy: form.privacy.unwrap_or_default(),
+        stipulation: form.stipulation.unwrap_or(cur_settings.stipulation),
+        privacy: form.privacy.unwrap_or(cur_settings.privacy),
         possible_ip: form.possible_ip.unwrap_or_default(),
         intercept_ip: form.intercept_ip.unwrap_or_default(),
         img_max_width: form.img_max_width.unwrap_or(1920).clamp(0, 4096),
@@ -1072,6 +1074,185 @@ pub async fn reports_update(
     )
     .await?;
     Ok(Redirect::to("/admin/reports"))
+}
+
+#[derive(Deserialize)]
+pub struct PageSaveForm {
+    pub title: String,
+    pub slug: Option<String>,
+    pub content_html: String,
+    pub is_published: Option<String>,
+    pub csrf_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct PageDeleteForm {
+    pub csrf_token: Option<String>,
+}
+
+pub async fn pages_list(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    let _admin = auth.require_admin()?;
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+    let pages = sqlx::query_as::<_, crate::models::page::CustomPage>(
+        "SELECT * FROM custom_pages ORDER BY (CASE WHEN slug IN ('terms', 'privacy') THEN 0 ELSE 1 END), updated_at DESC"
+    )
+    .fetch_all(&state.db)
+    .await?;
+
+    let html = state.render_template(
+        "admin/pages/list.html",
+        context! {
+            pages => pages,
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn page_create_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    let _admin = auth.require_admin()?;
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+
+    let html = state.render_template(
+        "admin/pages/form.html",
+        context! {
+            mode => "create",
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn page_create_submit(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Form(form): Form<PageSaveForm>,
+) -> Result<Redirect, AppError> {
+    let _admin = auth.require_admin()?;
+    auth.verify_csrf(form.csrf_token.as_deref())?;
+
+    let title = form.title.trim();
+    if title.is_empty() {
+        return Err(AppError::BadRequest("페이지 제목을 입력해주세요.".into()));
+    }
+    let slug = form.slug.as_deref().unwrap_or("").trim().to_lowercase();
+    if slug.is_empty() {
+        return Err(AppError::BadRequest("페이지 슬러그(URL 식별자)를 입력해주세요.".into()));
+    }
+    if !is_safe_slug(&slug) {
+        return Err(AppError::BadRequest("유효하지 않은 슬러그 형식입니다. 영문, 숫자, -, _ 만 허용됩니다.".into()));
+    }
+
+    let exists: Option<(String,)> = sqlx::query_as("SELECT slug FROM custom_pages WHERE slug = ?")
+        .bind(&slug)
+        .fetch_optional(&state.db)
+        .await?;
+    if exists.is_some() {
+        return Err(AppError::BadRequest("이미 사용 중인 페이지 슬러그입니다.".into()));
+    }
+
+    let is_published = if form.is_published.is_some() { 1 } else { 0 };
+
+    sqlx::query(
+        "INSERT INTO custom_pages (slug, title, content_html, is_published, created_at, updated_at)
+         VALUES (?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))"
+    )
+    .bind(&slug)
+    .bind(title)
+    .bind(form.content_html.trim())
+    .bind(is_published)
+    .execute(&state.db)
+    .await?;
+
+    Ok(Redirect::to("/admin/pages"))
+}
+
+pub async fn page_edit_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    axum::extract::Path(slug): axum::extract::Path<String>,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    let _admin = auth.require_admin()?;
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+
+    let page = sqlx::query_as::<_, crate::models::page::CustomPage>(
+        "SELECT * FROM custom_pages WHERE slug = ?"
+    )
+    .bind(&slug)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound("해당 페이지를 찾을 수 없습니다.".into()))?;
+
+    let html = state.render_template(
+        "admin/pages/form.html",
+        context! {
+            mode => "edit",
+            page => page,
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn page_edit_submit(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    axum::extract::Path(slug): axum::extract::Path<String>,
+    Form(form): Form<PageSaveForm>,
+) -> Result<Redirect, AppError> {
+    let _admin = auth.require_admin()?;
+    auth.verify_csrf(form.csrf_token.as_deref())?;
+
+    let title = form.title.trim();
+    if title.is_empty() {
+        return Err(AppError::BadRequest("페이지 제목을 입력해주세요.".into()));
+    }
+    let is_published = if form.is_published.is_some() { 1 } else { 0 };
+
+    sqlx::query(
+        "UPDATE custom_pages SET title = ?, content_html = ?, is_published = ?, updated_at = datetime('now','localtime') WHERE slug = ?"
+    )
+    .bind(title)
+    .bind(form.content_html.trim())
+    .bind(is_published)
+    .bind(&slug)
+    .execute(&state.db)
+    .await?;
+
+    Ok(Redirect::to("/admin/pages"))
+}
+
+pub async fn page_delete_submit(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    axum::extract::Path(slug): axum::extract::Path<String>,
+    Form(form): Form<PageDeleteForm>,
+) -> Result<Redirect, AppError> {
+    let _admin = auth.require_admin()?;
+    auth.verify_csrf(form.csrf_token.as_deref())?;
+
+    if slug == "terms" || slug == "privacy" {
+        return Err(AppError::BadRequest("기본 필수 약관 페이지는 삭제할 수 없습니다.".into()));
+    }
+
+    sqlx::query("DELETE FROM custom_pages WHERE slug = ?")
+        .bind(&slug)
+        .execute(&state.db)
+        .await?;
+
+    Ok(Redirect::to("/admin/pages"))
 }
 
 
