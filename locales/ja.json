@@ -295,7 +295,13 @@
     "img_webp_check": "JPG/PNGアップロード時にWebPへ軽量変換（GIFアニメ保持）",
     "nav_oauth": "ソーシャルログイン (OAuth2)",
     "nav_ai_settings": "AIビルダー設定",
-    "nav_ai_builder": "AIテーマ・運用ビルダー"
+    "nav_ai_builder": "AIテーマ・運用ビルダー",
+    "grp_dashboard": "ダッシュボード・統計",
+    "nav_visitors": "アクセス状況",
+    "grp_site": "サイト・デザイン",
+    "grp_members": "会員・ポイント",
+    "grp_board": "掲示板・コンテンツ",
+    "grp_system": "AI・システム"
   },
   "sys_msg": {
     "register_point": "新規会員登録お祝いポイント",

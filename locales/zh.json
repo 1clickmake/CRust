@@ -295,7 +295,13 @@
     "img_webp_check": "上传 JPG/PNG 时自动轻量转为 WebP（保留 GIF 动图）",
     "nav_oauth": "社交登录 (OAuth2)",
     "nav_ai_settings": "AI 构建器设置",
-    "nav_ai_builder": "AI 主题与运维构建器"
+    "nav_ai_builder": "AI 主题与运维构建器",
+    "grp_dashboard": "仪表盘与统计",
+    "nav_visitors": "访客统计",
+    "grp_site": "网站与设计",
+    "grp_members": "会员与积分",
+    "grp_board": "版块与内容",
+    "grp_system": "AI 与系统"
   },
   "sys_msg": {
     "register_point": "新会员注册祝贺积分",

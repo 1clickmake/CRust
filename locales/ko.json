@@ -295,7 +295,13 @@
     "img_webp_check": "JPG/PNG 업로드 시 WebP로 경량 변환 (GIF 애니메이션 보존)",
     "nav_oauth": "소셜 로그인 (OAuth2)",
     "nav_ai_settings": "AI 빌더 설정",
-    "nav_ai_builder": "AI 테마 · 운영 빌더"
+    "nav_ai_builder": "AI 테마 · 운영 빌더",
+    "grp_dashboard": "대시보드 & 통계",
+    "nav_visitors": "접속자 현황",
+    "grp_site": "사이트 & 디자인",
+    "grp_members": "회원 & 포인트",
+    "grp_board": "게시판 & 콘텐츠",
+    "grp_system": "AI & 시스템"
   },
   "sys_msg": {
     "register_point": "신규 회원가입 축하 포인트",

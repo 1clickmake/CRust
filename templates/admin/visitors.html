@@ -1,0 +1,133 @@
+{% extends "admin/layout.html" %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h2 style="margin:0 0 4px;">📊 {{ t("admin.nav_visitors") | default("접속자 현황") }}</h2>
+        <span style="font-size:13px; color:var(--muted);">실시간 방문자(UV) · 페이지뷰(PV) · 인기 경로 · 유입처 분석 (KST 기준)</span>
+    </div>
+    <a href="/admin/visitors" class="btn"><i class="fas fa-rotate"></i> 새로고침</a>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:24px;">
+    <div class="card" style="margin-bottom:0;">
+        <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">오늘 접속자 (Today)</div>
+        <div style="font-size:26px; font-weight:800; color:var(--accent);">{{ today_uv }} <span style="font-size:13px; font-weight:600; color:var(--muted);">명 (UV)</span></div>
+        <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">페이지뷰(PV): <strong>{{ today_pv }}</strong>건</div>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+        <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">어제 접속자 (Yesterday)</div>
+        <div style="font-size:26px; font-weight:800;">{{ yesterday_uv }} <span style="font-size:13px; font-weight:600; color:var(--muted);">명 (UV)</span></div>
+        <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">페이지뷰(PV): <strong>{{ yesterday_pv }}</strong>건</div>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+        <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">누적 접속자 (Total)</div>
+        <div style="font-size:26px; font-weight:800; color:#10b981;">{{ total_uv }} <span style="font-size:13px; font-weight:600; color:var(--muted);">명 (UV)</span></div>
+        <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">누적 페이지뷰(PV): <strong>{{ total_pv }}</strong>건</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin:0 0 14px; font-size:15px;">📈 최근 14일 일별 접속 추이</h3>
+    {% if daily_stats | length == 0 %}
+    <div style="color:var(--muted); font-size:13px; padding:16px 0;">아직 집계된 접속 기록이 없습니다.</div>
+    {% else %}
+    <div style="display:flex; flex-direction:column; gap:8px;">
+        {% for d in daily_stats %}
+        {% set pct = (d.pv * 100 / max_pv) | round | int %}
+        <div style="display:grid; grid-template-columns:96px 1fr 130px; align-items:center; gap:12px; font-size:13px;">
+            <span style="font-family:monospace; color:var(--muted);">{{ d.date }}</span>
+            <div style="height:10px; background:rgba(148,163,184,0.16); border-radius:999px; overflow:hidden;">
+                <div style="height:100%; width:{{ pct }}%; background:linear-gradient(90deg, var(--accent), #6366f1); border-radius:999px;"></div>
+            </div>
+            <span style="text-align:right; font-size:12.5px;"><strong>{{ d.uv }}</strong> UV · {{ d.pv }} PV</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:24px;">
+    <div class="card" style="margin-bottom:0;">
+        <h3 style="margin:0 0 12px; font-size:15px;">🔥 인기 페이지 TOP 10</h3>
+        <table>
+            <thead><tr><th>경로 (Path)</th><th style="width:80px; text-align:right;">조회</th></tr></thead>
+            <tbody>
+                {% for item in top_pages %}
+                <tr>
+                    <td style="word-break:break-all; font-family:monospace; font-size:12.5px;">{{ item.label }}</td>
+                    <td style="text-align:right; font-weight:700;">{{ item.cnt }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="2" style="color:var(--muted); text-align:center;">데이터 없음</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+        <h3 style="margin:0 0 12px; font-size:15px;">🌐 유입 경로 TOP 10</h3>
+        <table>
+            <thead><tr><th>유입처 (Referrer)</th><th style="width:80px; text-align:right;">유입</th></tr></thead>
+            <tbody>
+                {% for item in top_referrers %}
+                <tr>
+                    <td style="word-break:break-all; font-size:12.5px;">{{ item.label }}</td>
+                    <td style="text-align:right; font-weight:700;">{{ item.cnt }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="2" style="color:var(--muted); text-align:center;">데이터 없음</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <h3 style="margin:0; font-size:15px;">🕒 상세 접속 로그 <span style="font-size:12.5px; color:var(--muted); font-weight:400;">(총 {{ total_logs }}건)</span></h3>
+        <form method="get" action="/admin/visitors" style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input type="text" name="q" value="{{ search_q }}" placeholder="IP, 경로, 유입처 검색" style="min-width:200px;">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> 검색</button>
+            {% if search_q %}
+            <a href="/admin/visitors" class="btn">초기화</a>
+            {% endif %}
+        </form>
+    </div>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:130px;">IP</th>
+                    <th>접속 경로</th>
+                    <th>유입처</th>
+                    <th style="width:150px;">디바이스/브라우저</th>
+                    <th style="width:155px;">접속 시각</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in logs %}
+                <tr>
+                    <td style="font-family:monospace; font-size:12.5px;">{{ l.ip }}</td>
+                    <td style="word-break:break-all; font-family:monospace; font-size:12.5px;">{{ l.path }}</td>
+                    <td style="word-break:break-all; font-size:12px; color:var(--muted);">{{ l.referrer | default("(직접 접속)") }}</td>
+                    <td style="font-size:12px;">{{ l.device }}</td>
+                    <td style="font-size:12px; color:var(--muted); white-space:nowrap;">{{ l.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="color:var(--muted); text-align:center; padding:24px;">검색 결과가 없습니다.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if total_pages > 1 %}
+    <div style="display:flex; justify-content:center; gap:6px; margin-top:16px; flex-wrap:wrap;">
+        {% if page > 1 %}
+        <a href="/admin/visitors?page={{ page - 1 }}{% if search_q %}&q={{ search_q | urlencode }}{% endif %}" class="btn">이전</a>
+        {% endif %}
+        <span style="padding:8px 12px; font-size:13px; color:var(--muted);">{{ page }} / {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="/admin/visitors?page={{ page + 1 }}{% if search_q %}&q={{ search_q | urlencode }}{% endif %}" class="btn">다음</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

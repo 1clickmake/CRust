@@ -104,6 +104,66 @@
             background: var(--nav-hover);
             color: var(--accent);
         }
+        .sidebar a.nav.active {
+            background: rgba(59, 130, 246, 0.14);
+            color: var(--accent);
+            font-weight: 700;
+        }
+        .nav-group {
+            margin-bottom: 4px;
+        }
+        .nav-group-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 10px;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            cursor: pointer;
+            text-align: left;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .nav-group-btn:hover {
+            background: var(--nav-hover);
+            color: var(--text);
+        }
+        .nav-group-btn .nav-group-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nav-group-btn .nav-chevron {
+            font-size: 10px;
+            transition: transform 0.2s ease;
+        }
+        .nav-group.open .nav-group-btn {
+            color: var(--text);
+        }
+        .nav-group.open .nav-group-btn .nav-chevron {
+            transform: rotate(180deg);
+        }
+        .nav-group-items {
+            display: none;
+            flex-direction: column;
+            gap: 2px;
+            padding-left: 8px;
+            margin: 2px 0 6px;
+            border-left: 1px solid var(--sidebar-border);
+            margin-left: 10px;
+        }
+        .nav-group.open .nav-group-items {
+            display: flex;
+        }
+        .nav-group-items a.nav {
+            padding: 8px 10px;
+            font-size: 13.5px;
+        }
         .main-wrap {
             flex: 1;
             min-width: 0;
@@ -191,21 +251,66 @@
         </button>
     </div>
 
-    <a href="/admin" class="nav"><i class="fas fa-chart-line"></i> {{ t("admin.nav_dashboard") }}</a>
-    <a href="/admin/settings" class="nav"><i class="fas fa-gear"></i> {{ t("admin.nav_settings") }}</a>
-    <a href="/admin/pages" class="nav"><i class="fas fa-file-lines"></i> {{ t("admin.nav_pages") | default("페이지 관리") }}</a>
-    <a href="/admin/oauth" class="nav"><i class="fas fa-key"></i> {{ t("admin.nav_oauth") }}</a>
-    <a href="/admin/themes" class="nav"><i class="fas fa-palette"></i> {{ t("admin.nav_themes") }}</a>
-    <a href="/admin/members" class="nav"><i class="fas fa-users"></i> {{ t("admin.nav_members") }}</a>
-    <a href="/admin/member-levels" class="nav"><i class="fas fa-ranking-star"></i> {{ t("admin.nav_levels") }}</a>
-    <a href="/admin/boards" class="nav"><i class="fas fa-table-list"></i> {{ t("admin.nav_boards") }}</a>
-    <a href="/admin/files" class="nav"><i class="fas fa-folder-open"></i> {{ t("admin.nav_files") }}</a>
-    <a href="/admin/points" class="nav"><i class="fas fa-coins"></i> {{ t("admin.nav_points") }}</a>
-    <a href="/admin/reports" class="nav"><i class="fas fa-flag"></i> {{ t("admin.nav_reports") }}</a>
-    <a href="/admin/trash" class="nav"><i class="fas fa-trash-can"></i> {{ t("admin.nav_trash") }}</a>
-    <a href="/admin/backup" class="nav"><i class="fas fa-database"></i> {{ t("admin.nav_backup") }}</a>
-    <a href="/admin/ai-settings" class="nav"><i class="fas fa-robot"></i> {{ t("admin.nav_ai_settings") }}</a>
-    <a href="/admin/ai-builder" class="nav"><i class="fas fa-wand-magic-sparkles"></i> {{ t("admin.nav_ai_builder") }}</a>
+    <div class="nav-group" data-group="dashboard">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-gauge-high"></i> {{ t("admin.grp_dashboard") | default("대시보드 & 통계") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin" class="nav"><i class="fas fa-chart-line"></i> {{ t("admin.nav_dashboard") }}</a>
+            <a href="/admin/visitors" class="nav"><i class="fas fa-users-viewfinder"></i> {{ t("admin.nav_visitors") | default("접속자 현황") }}</a>
+        </div>
+    </div>
+
+    <div class="nav-group" data-group="site">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-sliders"></i> {{ t("admin.grp_site") | default("사이트 & 디자인") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin/settings" class="nav"><i class="fas fa-gear"></i> {{ t("admin.nav_settings") }}</a>
+            <a href="/admin/pages" class="nav"><i class="fas fa-file-lines"></i> {{ t("admin.nav_pages") | default("페이지 관리") }}</a>
+            <a href="/admin/oauth" class="nav"><i class="fas fa-key"></i> {{ t("admin.nav_oauth") }}</a>
+            <a href="/admin/themes" class="nav"><i class="fas fa-palette"></i> {{ t("admin.nav_themes") }}</a>
+        </div>
+    </div>
+
+    <div class="nav-group" data-group="members">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-user-shield"></i> {{ t("admin.grp_members") | default("회원 & 포인트") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin/members" class="nav"><i class="fas fa-users"></i> {{ t("admin.nav_members") }}</a>
+            <a href="/admin/member-levels" class="nav"><i class="fas fa-ranking-star"></i> {{ t("admin.nav_levels") }}</a>
+            <a href="/admin/points" class="nav"><i class="fas fa-coins"></i> {{ t("admin.nav_points") }}</a>
+        </div>
+    </div>
+
+    <div class="nav-group" data-group="board">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-comments"></i> {{ t("admin.grp_board") | default("게시판 & 콘텐츠") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin/boards" class="nav"><i class="fas fa-table-list"></i> {{ t("admin.nav_boards") }}</a>
+            <a href="/admin/files" class="nav"><i class="fas fa-folder-open"></i> {{ t("admin.nav_files") }}</a>
+            <a href="/admin/reports" class="nav"><i class="fas fa-flag"></i> {{ t("admin.nav_reports") }}</a>
+            <a href="/admin/trash" class="nav"><i class="fas fa-trash-can"></i> {{ t("admin.nav_trash") }}</a>
+        </div>
+    </div>
+
+    <div class="nav-group" data-group="system">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-microchip"></i> {{ t("admin.grp_system") | default("AI & 시스템") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin/ai-settings" class="nav"><i class="fas fa-robot"></i> {{ t("admin.nav_ai_settings") }}</a>
+            <a href="/admin/ai-builder" class="nav"><i class="fas fa-wand-magic-sparkles"></i> {{ t("admin.nav_ai_builder") }}</a>
+            <a href="/admin/backup" class="nav"><i class="fas fa-database"></i> {{ t("admin.nav_backup") }}</a>
+        </div>
+    </div>
     <hr style="border:0; border-top:1px solid var(--sidebar-border); margin:16px 0;">
     <a href="/" class="nav" style="color:var(--accent);"><i class="fas fa-arrow-up-right-from-square"></i> {{ t("common.back_to_site") }}</a>
 </aside>
@@ -247,7 +352,42 @@
         localStorage.setItem('rb_theme_mode', next);
         rbAdminSyncIcon();
     }
-    document.addEventListener('DOMContentLoaded', rbAdminSyncIcon);
+    function rbToggleNavGroup(btn) {
+        var grp = btn.closest('.nav-group');
+        if (!grp) return;
+        var willOpen = !grp.classList.contains('open');
+        document.querySelectorAll('.sidebar .nav-group').forEach(function(g) {
+            g.classList.remove('open');
+        });
+        if (willOpen) grp.classList.add('open');
+    }
+    function rbInitAdminAccordion() {
+        var path = window.location.pathname.replace(/\/+$/, '') || '/admin';
+        var links = Array.prototype.slice.call(document.querySelectorAll('.sidebar .nav-group-items a.nav'));
+        var matched = null;
+        links.sort(function(a, b) {
+            return b.getAttribute('href').length - a.getAttribute('href').length;
+        });
+        for (var i = 0; i < links.length; i++) {
+            var href = links[i].getAttribute('href');
+            if (href === '/admin' ? path === '/admin' : (path === href || path.indexOf(href + '/') === 0)) {
+                matched = links[i];
+                break;
+            }
+        }
+        if (matched) {
+            matched.classList.add('active');
+            var parentGrp = matched.closest('.nav-group');
+            if (parentGrp) parentGrp.classList.add('open');
+        } else {
+            var firstGrp = document.querySelector('.sidebar .nav-group');
+            if (firstGrp) firstGrp.classList.add('open');
+        }
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        rbAdminSyncIcon();
+        rbInitAdminAccordion();
+    });
 </script>
 </body>
 </html>

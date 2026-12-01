@@ -295,7 +295,13 @@
     "img_webp_check": "Convert JPG/PNG uploads to lightweight WebP (keeps GIF animation)",
     "nav_oauth": "Social Login (OAuth2)",
     "nav_ai_settings": "AI Builder Settings",
-    "nav_ai_builder": "AI Theme & Ops Builder"
+    "nav_ai_builder": "AI Theme & Ops Builder",
+    "grp_dashboard": "Dashboard & Stats",
+    "nav_visitors": "Visitors",
+    "grp_site": "Site & Design",
+    "grp_members": "Members & Points",
+    "grp_board": "Boards & Content",
+    "grp_system": "AI & System"
   },
   "sys_msg": {
     "register_point": "Welcome bonus points for new registration",

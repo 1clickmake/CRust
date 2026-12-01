@@ -7,13 +7,13 @@ use crate::models::point::PointLog;
 use crate::models::post::{Comment, Post, PostFile};
 use crate::services::{auth_service, file_service, level_service, point_service, report_service, settings_service, theme_service};
 use crate::state::{is_safe_slug, AppState};
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Redirect};
 use axum::Form;
 use axum_extra::extract::CookieJar;
 use minijinja::context;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct ThemeActivateForm {
@@ -225,6 +225,179 @@ pub async fn dashboard(
             total_pv => total_pv,
             daily_stats => daily_stats,
             recent_logs => recent_logs,
+            ..base
+        },
+    )?;
+
+    Ok(Html(html))
+}
+
+#[derive(Deserialize)]
+pub struct VisitorsQuery {
+    pub q: Option<String>,
+    pub page: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct AdminTopItem {
+    pub label: String,
+    pub cnt: i64,
+}
+
+pub async fn visitors_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Query(query): Query<VisitorsQuery>,
+) -> Result<Html<String>, AppError> {
+    let _admin = auth.require_admin()?;
+    let (_theme, base) = build_base_context(&state, &auth, None, None).await?;
+
+    let (today_uv, today_pv): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(DISTINCT ip), COUNT(*) FROM visitor_logs WHERE date(created_at, '+9 hours') = date('now', '+9 hours')",
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or((0, 0));
+
+    let (yesterday_uv, yesterday_pv): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(DISTINCT ip), COUNT(*) FROM visitor_logs WHERE date(created_at, '+9 hours') = date('now', '+9 hours', '-1 day')",
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or((0, 0));
+
+    let (total_uv, total_pv): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(DISTINCT ip), COUNT(*) FROM visitor_logs",
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap_or((0, 0));
+
+    let daily_db = sqlx::query_as::<_, (String, i64, i64)>(
+        "SELECT date(created_at, '+9 hours') as d, COUNT(DISTINCT ip), COUNT(*)
+         FROM visitor_logs
+         GROUP BY d
+         ORDER BY d DESC
+         LIMIT 14",
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+
+    let max_pv = daily_db.iter().map(|x| x.2).max().unwrap_or(1).max(1);
+    let daily_stats: Vec<AdminDailyVisitor> = daily_db
+        .into_iter()
+        .map(|(d, uv, pv)| AdminDailyVisitor { date: d, uv, pv })
+        .collect();
+
+    let top_pages_db = sqlx::query_as::<_, (String, i64)>(
+        "SELECT path, COUNT(*) as cnt FROM visitor_logs GROUP BY path ORDER BY cnt DESC LIMIT 10",
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+    let top_pages: Vec<AdminTopItem> = top_pages_db
+        .into_iter()
+        .map(|(label, cnt)| AdminTopItem { label, cnt })
+        .collect();
+
+    let top_refs_db = sqlx::query_as::<_, (String, i64)>(
+        "SELECT CASE WHEN referrer IS NULL OR TRIM(referrer) = '' THEN '(직접 접속)' ELSE referrer END as ref_lbl, COUNT(*) as cnt
+         FROM visitor_logs
+         GROUP BY ref_lbl
+         ORDER BY cnt DESC
+         LIMIT 10",
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+    let top_referrers: Vec<AdminTopItem> = top_refs_db
+        .into_iter()
+        .map(|(label, cnt)| AdminTopItem { label, cnt })
+        .collect();
+
+    let q_str = query.q.unwrap_or_default().trim().to_string();
+    let page = query.page.unwrap_or(1).max(1);
+    let per_page: i64 = 30;
+    let offset = (page - 1) * per_page;
+
+    let (total_logs, logs_db): (i64, Vec<(i64, String, String, String, String, String)>) = if q_str.is_empty() {
+        let cnt: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM visitor_logs")
+            .fetch_one(&state.db)
+            .await
+            .unwrap_or((0,));
+        let rows = sqlx::query_as::<_, (i64, String, String, String, String, String)>(
+            "SELECT id, ip, path, user_agent, referrer, datetime(created_at, '+9 hours')
+             FROM visitor_logs
+             ORDER BY id DESC
+             LIMIT ? OFFSET ?",
+        )
+        .bind(per_page)
+        .bind(offset)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+        (cnt.0, rows)
+    } else {
+        let pat = format!("%{}%", q_str);
+        let cnt: (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM visitor_logs WHERE ip LIKE ? OR path LIKE ? OR referrer LIKE ?",
+        )
+        .bind(&pat)
+        .bind(&pat)
+        .bind(&pat)
+        .fetch_one(&state.db)
+        .await
+        .unwrap_or((0,));
+        let rows = sqlx::query_as::<_, (i64, String, String, String, String, String)>(
+            "SELECT id, ip, path, user_agent, referrer, datetime(created_at, '+9 hours')
+             FROM visitor_logs
+             WHERE ip LIKE ? OR path LIKE ? OR referrer LIKE ?
+             ORDER BY id DESC
+             LIMIT ? OFFSET ?",
+        )
+        .bind(&pat)
+        .bind(&pat)
+        .bind(&pat)
+        .bind(per_page)
+        .bind(offset)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+        (cnt.0, rows)
+    };
+
+    let total_pages = ((total_logs + per_page - 1) / per_page).max(1);
+    let logs: Vec<AdminVisitorLog> = logs_db
+        .into_iter()
+        .map(|(id, ip, path, ua, referrer, created_at)| AdminVisitorLog {
+            id,
+            ip,
+            path,
+            device: parse_user_agent_simple(&ua),
+            referrer,
+            created_at,
+        })
+        .collect();
+
+    let html = state.render_template(
+        "admin/visitors.html",
+        context! {
+            today_uv => today_uv,
+            today_pv => today_pv,
+            yesterday_uv => yesterday_uv,
+            yesterday_pv => yesterday_pv,
+            total_uv => total_uv,
+            total_pv => total_pv,
+            max_pv => max_pv,
+            daily_stats => daily_stats,
+            top_pages => top_pages,
+            top_referrers => top_referrers,
+            logs => logs,
+            search_q => q_str,
+            page => page,
+            total_pages => total_pages,
+            total_logs => total_logs,
             ..base
         },
     )?;

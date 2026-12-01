@@ -111,6 +111,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/board/{bo_table}/{post_id}/delete", post(web::board::delete_submit))
         // Admin Dashboard
         .route("/admin", get(web::admin::dashboard))
+        .route("/admin/visitors", get(web::admin::visitors_page))
         .route("/admin/settings", get(web::admin::settings_page).post(web::admin::settings_update))
         .route("/admin/pages", get(web::admin::pages_list))
         .route("/admin/pages/create", get(web::admin::page_create_page).post(web::admin::page_create_submit))
