@@ -19,6 +19,37 @@ pub async fn init_db(cfg: &DatabaseConfig) -> Result<SqlitePool, Box<dyn std::er
     // Execute full DDL & FTS5 triggers
     sqlx::raw_sql(SCHEMA_SQL).execute(&pool).await?;
 
+    // Ensure payment plugin orders table exists
+    sqlx::raw_sql(
+        "CREATE TABLE IF NOT EXISTS payment_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            provider TEXT NOT NULL DEFAULT 'polar',
+            product_key TEXT NOT NULL DEFAULT '',
+            external_id TEXT NOT NULL DEFAULT '',
+            member_id INTEGER NOT NULL DEFAULT 0,
+            buyer_email TEXT NOT NULL DEFAULT '',
+            amount_cents INTEGER NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT 'usd',
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL DEFAULT '',
+            paid_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS installed_plugins (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            plugin_type TEXT NOT NULL DEFAULT 'light',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            manifest_json TEXT NOT NULL DEFAULT '{}',
+            config_json TEXT NOT NULL DEFAULT '{}',
+            install_path TEXT NOT NULL DEFAULT '',
+            port INTEGER NOT NULL DEFAULT 0,
+            installed_at TEXT NOT NULL DEFAULT ''
+        );",
+    )
+    .execute(&pool)
+    .await?;
+
     seed_initial_data(&pool).await?;
 
     Ok(pool)

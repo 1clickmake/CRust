@@ -5,12 +5,14 @@ pub mod home;
 pub mod member;
 pub mod memo;
 pub mod oauth;
+pub mod payment;
+pub mod plugin;
 pub mod seo;
 
 use crate::error::AppError;
 use crate::middlewares::auth::AuthContext;
 use crate::models::board::Board;
-use crate::services::{notification_service, settings_service, theme_service};
+use crate::services::{notification_service, plugin_service, settings_service, theme_service};
 use crate::state::{is_safe_slug, AppState};
 use axum::extract::Path;
 use axum::http::{header, StatusCode};
@@ -49,6 +51,11 @@ pub async fn build_base_context(
     } else {
         0
     };
+    let sidebar_plugins = if auth.is_admin() {
+        plugin_service::list_enabled_sidebar_plugins(&state.db).await
+    } else {
+        Vec::new()
+    };
 
     let csrf = csrf_override.unwrap_or_else(|| auth.csrf_token.clone());
     let layout_tpl = theme_service::resolve_template(&theme, "layout.html");
@@ -75,6 +82,7 @@ pub async fn build_base_context(
         csrf_token => csrf,
         nav_boards => nav_boards,
         unread_noti => unread_noti,
+        sidebar_plugins => sidebar_plugins,
     };
 
     Ok((theme, val))

@@ -1,0 +1,95 @@
+{% extends "admin/layout.html" %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h2 style="margin:0;"><i class="fas fa-puzzle-piece"></i> {{ t("admin.plugins_title") }}</h2>
+        <p style="margin:6px 0 0; font-size:13px; color:var(--muted);">{{ t("admin.plugins_sub") }}</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+    <h3 style="margin:0 0 12px;"><i class="fas fa-box-open"></i> {{ t("admin.plugins_installed") }}</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>{{ t("admin.plugins_col_id") }}</th>
+                <th>{{ t("admin.plugins_col_name") }}</th>
+                <th>{{ t("admin.plugins_col_ver") }}</th>
+                <th>{{ t("admin.plugins_col_type") }}</th>
+                <th>{{ t("admin.plugins_col_status") }}</th>
+                <th>{{ t("admin.plugins_col_manage") }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in installed %}
+            <tr>
+                <td><code>{{ p.id }}</code></td>
+                <td><strong>{{ p.name }}</strong></td>
+                <td>v{{ p.version }}</td>
+                <td>{{ p.plugin_type }}</td>
+                <td>
+                    {% if p.enabled == 1 %}
+                        <span style="color:#34d399; font-weight:700;">{{ t("admin.plugins_active") }}</span>
+                    {% else %}
+                        <span style="color:var(--muted);">{{ t("admin.plugins_inactive") }}</span>
+                    {% endif %}
+                </td>
+                <td style="display:flex; gap:6px;">
+                    <a href="/admin/plugins/{{ p.id }}/settings" class="btn btn-primary"><i class="fas fa-cog"></i> {{ t("admin.plugins_btn_settings") }}</a>
+                    <form action="/admin/plugins/toggle" method="post" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="plugin_id" value="{{ p.id }}">
+                        <button type="submit" class="btn">{{ t("admin.plugins_btn_off") if p.enabled == 1 else t("admin.plugins_btn_on") }}</button>
+                    </form>
+                    <form action="/admin/plugins/delete" method="post" style="margin:0;" onsubmit="return confirm('{{ t("admin.plugins_del_confirm") }}');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="plugin_id" value="{{ p.id }}">
+                        <button type="submit" class="btn" style="color:#f87171;">{{ t("admin.plugins_btn_del") }}</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align:center; color:var(--muted); padding:20px;">{{ t("admin.plugins_empty") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3 style="margin:0 0 8px;"><i class="fab fa-github"></i> {{ t("admin.plugins_market_title") }}</h3>
+    <p style="margin:0 0 14px; font-size:12px; color:var(--muted);">{{ t("admin.plugins_registry") }}: <code>{{ default_registry_url }}</code></p>
+
+    {% if market_error %}
+    <div style="padding:12px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:13px; margin-bottom:14px;">
+        {{ t("admin.plugins_market_err") }}: {{ market_error }}
+    </div>
+    {% endif %}
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-bottom:16px;">
+        {% for m in market_plugins %}
+        <div style="padding:14px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong>{{ m.name }}</strong>
+                <span style="font-size:11px; color:var(--accent);">v{{ m.version }} · {{ m.plugin_type }}</span>
+            </div>
+            <p style="margin:0 0 12px; font-size:12.5px; color:var(--muted);">{{ m.summary }}</p>
+            <form action="/admin/plugins/install" method="post" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="plugin_id" value="{{ m.id }}">
+                <button type="submit" class="btn btn-primary" style="width:100%;"><i class="fas fa-download"></i> {{ m.id }} {{ t("admin.plugins_install_btn") }}</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+
+    <form action="/admin/plugins/install" method="post" style="border-top:1px solid var(--border); padding-top:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="text" name="plugin_id" class="input" placeholder="{{ t('admin.plugins_custom_id_ph') }}" style="width:200px;" required>
+        <input type="text" name="raw_base_url" class="input" placeholder="{{ t('admin.plugins_custom_url_ph') }}" style="flex:1; min-width:240px;">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> {{ t("admin.plugins_custom_btn") }}</button>
+    </form>
+</div>
+{% endblock %}

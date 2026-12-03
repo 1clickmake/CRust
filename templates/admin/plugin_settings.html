@@ -1,0 +1,130 @@
+{% extends "admin/layout.html" %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h2 style="margin:0;"><i class="fas fa-sliders"></i> {{ plugin.name }} {{ t("admin.pset_title_suffix") }}</h2>
+        <p style="margin:6px 0 0; font-size:13px; color:var(--muted);">
+            <code>{{ plugin.id }}</code> · v{{ plugin.version }}
+            {% if manifest.description %} — {{ manifest.description }}{% endif %}
+        </p>
+    </div>
+    <a href="/admin/plugins" class="btn"><i class="fas fa-arrow-left"></i> {{ t("admin.pset_back") }}</a>
+</div>
+
+<form id="pluginSettingsForm" action="/admin/plugins/{{ plugin.id }}/settings" method="post" style="display:flex; flex-direction:column; gap:20px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    {% if manifest.uses_payment %}
+    <div class="card">
+        <h3 style="margin:0 0 6px;"><i class="fas fa-credit-card"></i> {{ t("admin.pset_pay_title") }}</h3>
+        <p style="margin:0 0 14px; font-size:12.5px; color:var(--muted);">{{ t("admin.pset_pay_sub") }}</p>
+
+        <div style="padding:14px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); margin-bottom:14px;">
+            <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:800; color:#a5b4fc;">
+                    <input type="checkbox" name="polar_enabled" value="1" {% if pay_cfg.polar_enabled %}checked{% endif %}>
+                    <span>{{ t("admin.pset_polar_label") }}</span>
+                </label>
+                <select name="polar_server" class="input">
+                    <option value="sandbox" {% if pay_cfg.polar_server == "sandbox" %}selected{% endif %}>{{ t("admin.pset_sandbox") }}</option>
+                    <option value="production" {% if pay_cfg.polar_server == "production" %}selected{% endif %}>{{ t("admin.pset_production") }}</option>
+                </select>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                <div>
+                    <label style="display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_token") }}</label>
+                    <input type="password" name="polar_access_token" value="{{ pay_cfg.polar_access_token }}" class="input" style="width:100%;" placeholder="polar_oat_...">
+                </div>
+                <div>
+                    <label style="display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_secret") }}</label>
+                    <input type="password" name="polar_webhook_secret" value="{{ pay_cfg.polar_webhook_secret }}" class="input" style="width:100%;" placeholder="polar_whs_... / whsec_...">
+                </div>
+                <div>
+                    <label style="display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_pid") }}</label>
+                    <input type="text" name="coffee_product_id" value="{{ pay_cfg.coffee_product_id }}" class="input" style="width:100%;" placeholder="UUID">
+                </div>
+                <div>
+                    <label style="display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_wh_url") }}</label>
+                    <input type="text" readonly value="{{ site_origin }}/api/payment/polar/webhook" class="input" style="width:100%; opacity:0.8;">
+                </div>
+            </div>
+        </div>
+
+        <div style="padding:14px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg);">
+            <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:800; color:#38bdf8;">
+                    <input type="checkbox" name="paypal_enabled" value="1" {% if pay_cfg.paypal_enabled %}checked{% endif %}>
+                    <span>{{ t("admin.pset_paypal_label") }}</span>
+                </label>
+                <select name="paypal_mode" class="input">
+                    <option value="sandbox" {% if pay_cfg.paypal_mode == "sandbox" %}selected{% endif %}>{{ t("admin.pset_sandbox") }}</option>
+                    <option value="live" {% if pay_cfg.paypal_mode == "live" %}selected{% endif %}>{{ t("admin.pset_live") }}</option>
+                </select>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                <input type="text" name="paypal_client_id" value="{{ pay_cfg.paypal_client_id }}" class="input" placeholder="{{ t('admin.pset_paypal_cid') }}">
+                <input type="password" name="paypal_client_secret" value="{{ pay_cfg.paypal_client_secret }}" class="input" placeholder="{{ t('admin.pset_paypal_csec') }}">
+                <input type="text" name="paypal_webhook_id" value="{{ pay_cfg.paypal_webhook_id }}" class="input" placeholder="{{ t('admin.pset_paypal_whid') }}">
+                <input type="text" readonly value="{{ site_origin }}/api/payment/paypal/webhook" class="input" style="opacity:0.8;">
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if plugin_custom_html %}
+        {{ plugin_custom_html | safe }}
+    {% endif %}
+
+    {% if manifest.admin_settings and manifest.admin_settings | length > 0 %}
+    <div class="card">
+        <h3 style="margin:0 0 14px;"><i class="fas fa-pen-to-square"></i> 3. {{ t("admin.pset_basic_title") }}</h3>
+        <div style="display:flex; flex-direction:column; gap:14px;">
+            {% for f in manifest.admin_settings %}
+            {% set cur_val = saved_config[f.key] | default(f.default) %}
+            {% set f_label = f.label_i18n[current_lang] | default(f.label_i18n['en'] | default(f.label)) if f.label_i18n else f.label %}
+            {% set f_help = f.help_i18n[current_lang] | default(f.help_i18n['en'] | default(f.help)) if f.help_i18n else f.help %}
+            <div>
+                <label style="display:block; font-size:13px; font-weight:700; margin-bottom:5px;">{{ f_label }}</label>
+                {% if f.type == "checkbox" %}
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" name="{{ f.key }}" value="1" {% if cur_val == "1" or cur_val == "true" %}checked{% endif %}>
+                    <span style="font-size:13px; color:var(--muted);">{{ t("admin.pset_enable") }}</span>
+                </label>
+                {% elif f.type == "number" %}
+                <input type="number" name="{{ f.key }}" value="{{ cur_val }}" class="input" style="width:200px;">
+                {% else %}
+                <input type="text" name="{{ f.key }}" value="{{ cur_val }}" class="input" style="width:100%;">
+                {% endif %}
+                {% if f_help %}<div style="font-size:12px; color:var(--muted); margin-top:4px;">{{ f_help }}</div>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div>
+        <button type="submit" class="btn btn-primary" style="padding:11px 22px; font-size:14px;"><i class="fas fa-save"></i> {{ t("admin.pset_save_all") }}</button>
+    </div>
+</form>
+
+{% if plugin_embed_html %}
+    {{ plugin_embed_html | safe }}
+{% endif %}
+
+<script>
+function copyPluginWidgetCode(id, btn) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.select();
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value);
+    } else {
+        document.execCommand('copy');
+    }
+    var orig = btn.innerHTML;
+    btn.textContent = 'OK!';
+    setTimeout(function(){ btn.innerHTML = orig; }, 1600);
+}
+</script>
+{% endblock %}

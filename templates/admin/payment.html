@@ -1,0 +1,117 @@
+{% extends "admin/layout.html" %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div>
+        <h2 style="margin:0;"><i class="fas fa-credit-card"></i> {{ t("admin.pay_title") }}</h2>
+        <p style="margin:6px 0 0; font-size:13px; color:var(--muted);">{{ t("admin.pay_sub") }}</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+    <form action="/admin/payment/save" method="post" style="display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+        <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; padding:12px; border-radius:8px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.25);">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700;">
+                <input type="checkbox" name="polar_enabled" value="1" {% if cfg.polar_enabled %}checked{% endif %}>
+                <span>{{ t("admin.pay_polar_enable") }}</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; color:var(--muted);">{{ t("admin.pay_env") }}:</span>
+                <select name="polar_server">
+                    <option value="sandbox" {% if cfg.polar_server == "sandbox" %}selected{% endif %}>{{ t("admin.pset_sandbox") }}</option>
+                    <option value="production" {% if cfg.polar_server == "production" %}selected{% endif %}>{{ t("admin.pset_production") }}</option>
+                </select>
+            </label>
+            <label style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; color:#fbbf24; font-weight:700;">{{ t("admin.pay_coffee_usd") }}:</span>
+                <input type="number" name="coffee_usd" min="1" max="10000" value="{{ cfg.coffee_usd }}" class="input" style="width:90px; font-weight:800;">
+            </label>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px;">
+            <div>
+                <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_token") }}</label>
+                <input type="password" name="polar_access_token" value="{{ cfg.polar_access_token }}" class="input" style="width:100%;" placeholder="polar_oat_...">
+            </div>
+            <div>
+                <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_secret") }}</label>
+                <input type="password" name="polar_webhook_secret" value="{{ cfg.polar_webhook_secret }}" class="input" style="width:100%;" placeholder="polar_whs_... / whsec_...">
+            </div>
+            <div>
+                <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_pid") }}</label>
+                <input type="text" name="coffee_product_id" value="{{ cfg.coffee_product_id }}" class="input" style="width:100%;" placeholder="UUID">
+            </div>
+            <div>
+                <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">{{ t("admin.pset_polar_wh_url") }}</label>
+                <input type="text" readonly value="{{ site_origin }}/api/payment/polar/webhook" class="input" style="width:100%; opacity:0.8;">
+            </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:14px;">
+            <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700;">
+                    <input type="checkbox" name="paypal_enabled" value="1" {% if cfg.paypal_enabled %}checked{% endif %}>
+                    <span>{{ t("admin.pset_paypal_label") }}</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:13px; color:var(--muted);">{{ t("admin.pay_env") }}:</span>
+                    <select name="paypal_mode">
+                        <option value="sandbox" {% if cfg.paypal_mode == "sandbox" %}selected{% endif %}>{{ t("admin.pset_sandbox") }}</option>
+                        <option value="live" {% if cfg.paypal_mode == "live" %}selected{% endif %}>{{ t("admin.pset_live") }}</option>
+                    </select>
+                </label>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                <input type="text" name="paypal_client_id" value="{{ cfg.paypal_client_id }}" class="input" placeholder="{{ t('admin.pset_paypal_cid') }}">
+                <input type="password" name="paypal_client_secret" value="{{ cfg.paypal_client_secret }}" class="input" placeholder="{{ t('admin.pset_paypal_csec') }}">
+                <input type="text" name="paypal_webhook_id" value="{{ cfg.paypal_webhook_id }}" class="input" placeholder="{{ t('admin.pset_paypal_whid') }}">
+                <input type="text" readonly value="{{ site_origin }}/api/payment/paypal/webhook" class="input" style="opacity:0.8;">
+            </div>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> {{ t("admin.pset_save_all") }}</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="margin:0 0 12px;"><i class="fas fa-receipt"></i> {{ t("admin.pay_orders_title") }}</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>{{ t("admin.plugins_col_name") }}</th>
+                <th>{{ t("admin.pay_col_buyer") }}</th>
+                <th>{{ t("admin.pay_col_amount") }}</th>
+                <th>{{ t("admin.plugins_col_status") }}</th>
+                <th>{{ t("admin.pay_col_time") }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in orders %}
+            <tr>
+                <td>#{{ o.id }}</td>
+                <td>{{ o.product_key }}</td>
+                <td>{{ o.buyer_email | default("-") }}</td>
+                <td>${{ (o.amount_cents / 100) | round(2) }} {{ o.currency | upper }}</td>
+                <td>
+                    {% if o.status == "paid" %}
+                        <span style="color:#34d399; font-weight:700;">{{ t("admin.pay_status_paid") }}</span>
+                    {% else %}
+                        <span style="color:#fbbf24;">{{ t("admin.pay_status_pending") }}</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:12px; color:var(--muted);">{{ o.paid_at if o.paid_at else o.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" style="text-align:center; color:var(--muted); padding:20px;">{{ t("admin.pay_orders_empty") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

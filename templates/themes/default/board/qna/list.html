@@ -96,7 +96,7 @@ function rbToggleAll(master, cls) {
 }
 function rbSubmitBulk(formId, cls, confirmMsg) {
     var ids = Array.from(document.querySelectorAll('.' + cls + ':checked')).map(function(c) { return c.value; });
-    if (ids.length === 0) { alert('선택된 항목이 없습니다.'); return false; }
+    if (ids.length === 0) { alert('{{ t('admin.none_selected') }}'); return false; }
     if (confirmMsg && !confirm(confirmMsg.replace('{n}', ids.length))) return false;
     var form = document.getElementById(formId);
     form.querySelector('input[name="ids_csv"]').value = ids.join(',');

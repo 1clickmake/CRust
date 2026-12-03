@@ -64,7 +64,7 @@
 </div>
 
 <script>
-    // ★ 실제 Asamiya-Editor가 참조하는 전역 엔드포인트 및 CSRF 토큰
+    // Asamiya-Editor endpoints & CSRF
     var asamiyaEditorUploadUrl = "/api/editor/upload";
     var asamiyaEditorFileUploadUrl = "/api/editor/file-upload";
     var asamiyaCsrfToken = "{{ csrf_token }}";
@@ -72,7 +72,7 @@
 
     document.addEventListener("DOMContentLoaded", function() {
         asamiyaEditors["wr_content"] = new AsamiyaEditor("#asamiya-container-wr_content", {
-            placeholder: "여기에 내용을 입력하거나 이미지/파일을 드래그해서 놓아보세요...",
+            placeholder: "{{ t('board.editor_placeholder') }}",
             height: "420px"
         });
         if (window.initCRustDraft) {
@@ -91,7 +91,7 @@
     function handlePostSubmit() {
         var html = asamiyaEditors["wr_content"].getHTML();
         if (!html || html === "<p><br></p>" || html === "<br>") {
-            alert("본문 내용을 입력해 주세요.");
+            alert("{{ t('board.enter_content') }}");
             return false;
         }
         document.getElementById("wr_content").value = html;

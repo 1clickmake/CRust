@@ -59,7 +59,7 @@
                     {% if p.wr_category %}<span style="font-size:12px; color:var(--muted);">[{{ p.wr_category }}]</span>{% endif %}
                     {% if p.is_secret == 1 %}<i class="fas fa-lock" style="font-size:12px; color:#f59e0b;"></i>{% endif %}
                     <a href="/board/{{ board.bo_table }}/{{ p.id }}">{{ p.wr_subject }}</a>
-                    {% if p.wr_file_count > 0 %}<i class="fas fa-paperclip" title="첨부파일 {{ p.wr_file_count }}개" style="font-size:12px; color:var(--muted);"></i>{% endif %}
+                    {% if p.wr_file_count > 0 %}<i class="fas fa-paperclip" title="{{ t('board.attachments_count') }} {{ p.wr_file_count }}" style="font-size:12px; color:var(--muted);"></i>{% endif %}
                     {% if p.wr_comment_count > 0 %}<span style="color:var(--primary); font-size:12px; font-weight:700;">[{{ p.wr_comment_count }}]</span>{% endif %}
                 </td>
                 <td class="col-break"></td>
@@ -94,7 +94,7 @@ function rbToggleAll(master, cls) {
 function rbSubmitBulk(formId, cls, confirmMsg) {
     var ids = Array.from(document.querySelectorAll('.' + cls + ':checked')).map(function(c) { return c.value; });
     if (ids.length === 0) {
-        alert('선택된 항목이 없습니다.');
+        alert('{{ t('admin.none_selected') }}');
         return false;
     }
     if (confirmMsg && !confirm(confirmMsg.replace('{n}', ids.length))) {

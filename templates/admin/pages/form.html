@@ -10,20 +10,20 @@
     <div>
         <h2 style="margin:0 0 4px; font-size:20px; font-weight:800; display:flex; align-items:center; gap:8px;">
             <i class="fas fa-file-pen" style="color:var(--accent);"></i>
-            {% if mode == "create" %}새 페이지 작성{% else %}페이지 수정: {{ page.title if page is defined else "" }}{% endif %}
+            {% if mode == "create" %}{{ t('admin.pages_create_title') }}{% else %}{{ t('admin.pages_edit_title') }}: {{ page.title if page is defined else "" }}{% endif %}
         </h2>
         <p style="margin:0; font-size:13px; color:var(--muted);">
-            게시판과 동일한 스마트 리치 에디터(Asamiya Editor)를 통해 서식 작성, 이미지/파일 첨부, HTML 소스 편집을 지원합니다.
+            {{ t('admin.pages_form_sub') }}
         </p>
     </div>
     <div style="display:flex; gap:8px;">
         {% if mode == "edit" and page is defined %}
         <a href="/page/{{ page.slug }}" target="_blank" class="btn" style="color:var(--accent); border-color:var(--accent);">
-            <i class="fas fa-arrow-up-right-from-square"></i> 페이지 보기
+            <i class="fas fa-arrow-up-right-from-square"></i> {{ t('admin.pages_view_btn') }}
         </a>
         {% endif %}
         <a href="/admin/pages" class="btn">
-            <i class="fas fa-list"></i> 목록으로
+            <i class="fas fa-list"></i> {{ t('admin.pages_list_btn') }}
         </a>
     </div>
 </div>
@@ -35,34 +35,34 @@
         <div style="display:grid; grid-template-columns: 2fr 1.5fr 1fr; gap:16px; margin-bottom:18px;">
             <div>
                 <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--text);">
-                    페이지 제목 <span style="color:#ef4444;">*</span>
+                    {{ t('admin.pages_col_title') }} <span style="color:#ef4444;">*</span>
                 </label>
-                <input type="text" name="title" id="page_title" class="input" style="width:100%;" value="{{ page.title if page is defined else '' }}" placeholder="예: 서비스 이용약관, 회사소개" required>
+                <input type="text" name="title" id="page_title" class="input" style="width:100%;" value="{{ page.title if page is defined else '' }}" placeholder="{{ t('admin.pages_title_ph') }}" required>
             </div>
             <div>
                 <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--text);">
-                    슬러그 (영문 식별자/URL) <span style="color:#ef4444;">*</span>
+                    {{ t('admin.pages_slug_label') }} <span style="color:#ef4444;">*</span>
                 </label>
                 <div style="display:flex; align-items:center;">
                     <span style="background:var(--input-bg); border:1px solid var(--btn-border); border-right:none; padding:8px 10px; font-size:13px; color:var(--muted); border-radius:6px 0 0 6px;">/page/</span>
                     <input type="text" name="slug" id="page_slug" class="input" style="flex:1; border-radius:0 6px 6px 0; font-family:monospace;" value="{{ page.slug if page is defined else '' }}" placeholder="about-us" pattern="[a-zA-Z0-9_-]+" {% if mode == "edit" %}readonly style="background:var(--surface); cursor:not-allowed;"{% else %}required{% endif %}>
                 </div>
-                <small style="color:var(--muted); font-size:11px; margin-top:4px; display:block;">영문, 숫자, 하이픈(-), 언더바(_)만 사용 가능합니다.</small>
+                <small style="color:var(--muted); font-size:11px; margin-top:4px; display:block;">{{ t('admin.pages_slug_hint') }}</small>
             </div>
             <div>
                 <label style="display:block; font-size:13px; font-weight:700; margin-bottom:6px; color:var(--text);">
-                    공개 상태
+                    {{ t('admin.pages_pub_label') }}
                 </label>
                 <label style="display:inline-flex; align-items:center; gap:8px; margin-top:6px; cursor:pointer;">
                     <input type="checkbox" name="is_published" value="1" {% if mode == "create" or (page is defined and page.is_published == 1) %}checked{% endif %} style="width:18px; height:18px; accent-color:var(--accent);">
-                    <span style="font-size:13px; font-weight:600;">웹사이트에 즉시 공개</span>
+                    <span style="font-size:13px; font-weight:600;">{{ t('admin.pages_pub_chk') }}</span>
                 </label>
             </div>
         </div>
 
         <div style="margin-top:16px;">
             <label style="font-size:13px; font-weight:700; color:var(--text); margin-bottom:8px; display:block;">
-                페이지 본문 에디터 <span style="color:#ef4444;">*</span>
+                {{ t('admin.pages_body_label') }} <span style="color:#ef4444;">*</span>
             </label>
             <textarea id="content_html" name="content_html" style="display:none;">{{ page.content_html if page is defined else '' }}</textarea>
             <div id="asamiya-container-content_html"></div>
@@ -70,10 +70,10 @@
 
         <div style="margin-top:24px; display:flex; gap:12px; align-items:center;">
             <button type="submit" class="btn btn-primary" style="padding:10px 24px; font-size:14px;">
-                <i class="fas fa-check"></i> {% if mode == "create" %}페이지 생성하기{% else %}수정사항 저장하기{% endif %}
+                <i class="fas fa-check"></i> {% if mode == "create" %}{{ t('admin.pages_create_submit') }}{% else %}{{ t('admin.pages_edit_submit') }}{% endif %}
             </button>
             <a href="/admin/pages" class="btn" style="padding:10px 18px; font-size:14px;">
-                취소
+                {{ t('admin.pages_cancel') }}
             </a>
         </div>
     </div>

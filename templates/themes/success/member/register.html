@@ -9,7 +9,7 @@
         </h2>
         {% if not allow_register %}
         <div style="padding:18px; border-radius:10px; background:rgba(248,113,113,0.12); border:1px solid rgba(248,113,113,0.3); color:#f87171; text-align:center;">
-            현재 관리자에 의해 신규 회원가입이 일시 중단되어 있습니다.
+            {{ t("member.reg_paused") }}
         </div>
         {% else %}
         <form action="/member/register" method="post" style="display:flex; flex-direction:column; gap:14px;">
@@ -32,19 +32,19 @@
             </div>
             {% if stipulation %}
             <div>
-                <label style="font-size:12px; font-weight:600; color:var(--muted);">이용약관</label>
+                <label style="font-size:12px; font-weight:600; color:var(--muted);">{{ t("member.terms_label") }}</label>
                 <textarea class="plain-textarea" rows="3" readonly style="font-size:12px;">{{ stipulation }}</textarea>
                 <label style="font-size:13px; display:flex; align-items:center; gap:6px; margin-top:6px;">
-                    <input type="checkbox" required> 이용약관에 동의합니다.
+                    <input type="checkbox" required> {{ t("member.agree_terms_chk") }}
                 </label>
             </div>
             {% endif %}
             {% if privacy %}
             <div>
-                <label style="font-size:12px; font-weight:600; color:var(--muted);">개인정보처리방침</label>
+                <label style="font-size:12px; font-weight:600; color:var(--muted);">{{ t("member.privacy_label") }}</label>
                 <textarea class="plain-textarea" rows="3" readonly style="font-size:12px;">{{ privacy }}</textarea>
                 <label style="font-size:13px; display:flex; align-items:center; gap:6px; margin-top:6px;">
-                    <input type="checkbox" required> 개인정보처리방침에 동의합니다.
+                    <input type="checkbox" required> {{ t("member.agree_privacy_chk") }}
                 </label>
             </div>
             {% endif %}

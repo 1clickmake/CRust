@@ -3,22 +3,22 @@
 {% block content %}
 {% if status_msg == "profile_updated" %}
 <div class="card" style="background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.4); color:#10b981; font-weight:600;">
-    <i class="fas fa-circle-check"></i> 회원 정보(닉네임/이메일)가 성공적으로 저장되었습니다.
+    <i class="fas fa-circle-check"></i> {{ t('member.profile_saved') }}
 </div>
 {% elif status_msg == "password_updated" %}
 <div class="card" style="background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.4); color:#10b981; font-weight:600;">
-    <i class="fas fa-circle-check"></i> 비밀번호가 안전하게 변경되었습니다.
+    <i class="fas fa-circle-check"></i> {{ t('member.pw_saved') }}
 </div>
 {% endif %}
 
 <div class="card">
-    <h2 style="margin:0 0 14px;"><i class="fas fa-id-card"></i> 마이페이지</h2>
+    <h2 style="margin:0 0 14px;"><i class="fas fa-id-card"></i> {{ t('member.mypage_title') }}</h2>
     <div style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
-        <div><strong>아이디:</strong> {{ current_user.mb_id }}</div>
-        <div><strong>닉네임:</strong> {{ current_user.mb_name }}</div>
-        <div><strong>이메일:</strong> {{ current_user.mb_email }}</div>
+        <div><strong>{{ t('member.label_id') }}:</strong> {{ current_user.mb_id }}</div>
+        <div><strong>{{ t('member.label_name') }}:</strong> {{ current_user.mb_name }}</div>
+        <div><strong>{{ t('member.label_email') }}:</strong> {{ current_user.mb_email }}</div>
         <div>
-            <strong>회원 등급:</strong>
+            <strong>{{ t('member.label_level') }}:</strong>
             <span class="badge-level" style="background:rgba(79,70,229,0.12); color:#4f46e5;">
                 {% if level_info %}
                 <i class="fas {{ level_info.badge_icon | default('fa-user') }}"></i> {{ level_info.level_name }}
@@ -26,53 +26,53 @@
                 (Lv.{{ current_user.mb_level }})
             </span>
         </div>
-        <div><strong>보유 포인트:</strong> <strong style="color:#4f46e5;">{{ current_user.mb_point | comma }} P</strong></div>
+        <div><strong>{{ t('member.label_point') }}:</strong> <strong style="color:#4f46e5;">{{ current_user.mb_point | comma }} P</strong></div>
     </div>
 </div>
 
-<!-- 내 정보 수정 & 비밀번호 변경 -->
+<!-- Edit Profile & Password -->
 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:20px;">
     <div class="card">
-        <h3 style="margin:0 0 14px;"><i class="fas fa-user-pen"></i> 기본 정보 수정</h3>
+        <h3 style="margin:0 0 14px;"><i class="fas fa-user-pen"></i> {{ t('member.basic_edit') }}</h3>
         <form action="/member/profile/update" method="post" style="display:flex; flex-direction:column; gap:12px;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div>
-                <label style="font-size:12px; font-weight:600;">닉네임</label>
+                <label style="font-size:12px; font-weight:600;">{{ t('member.label_name') }}</label>
                 <input type="text" name="mb_name" value="{{ current_user.mb_name }}" class="input" required>
             </div>
             <div>
-                <label style="font-size:12px; font-weight:600;">이메일</label>
+                <label style="font-size:12px; font-weight:600;">{{ t('member.label_email') }}</label>
                 <input type="email" name="mb_email" value="{{ current_user.mb_email }}" class="input" required>
             </div>
-            <button type="submit" class="btn btn-primary" style="align-self:flex-end;">정보 수정 저장</button>
+            <button type="submit" class="btn btn-primary" style="align-self:flex-end;">{{ t('member.save_profile') }}</button>
         </form>
     </div>
 
     <div class="card">
-        <h3 style="margin:0 0 14px;"><i class="fas fa-key"></i> 비밀번호 변경</h3>
+        <h3 style="margin:0 0 14px;"><i class="fas fa-key"></i> {{ t('member.pw_change') }}</h3>
         <form action="/member/profile/password" method="post" style="display:flex; flex-direction:column; gap:12px;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div>
-                <label style="font-size:12px; font-weight:600;">현재 비밀번호</label>
+                <label style="font-size:12px; font-weight:600;">{{ t('member.pw_current') }}</label>
                 <input type="password" name="current_password" class="input" required>
             </div>
             <div>
-                <label style="font-size:12px; font-weight:600;">새 비밀번호 (4자 이상)</label>
+                <label style="font-size:12px; font-weight:600;">{{ t('member.pw_new') }}</label>
                 <input type="password" name="new_password" minlength="4" class="input" required>
             </div>
             <div>
-                <label style="font-size:12px; font-weight:600;">새 비밀번호 확인</label>
+                <label style="font-size:12px; font-weight:600;">{{ t('member.pw_confirm') }}</label>
                 <input type="password" name="confirm_password" minlength="4" class="input" required>
             </div>
-            <button type="submit" class="btn btn-primary" style="align-self:flex-end;">비밀번호 변경</button>
+            <button type="submit" class="btn btn-primary" style="align-self:flex-end;">{{ t('member.pw_change') }}</button>
         </form>
     </div>
 </div>
 
-<!-- 내가 작성한 글 & 댓글 모아보기 -->
+<!-- My Posts & Comments -->
 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
     <div class="card">
-        <h3 style="margin:0 0 14px;"><i class="fas fa-pen-to-square"></i> 내가 작성한 글 ({{ my_posts | length }})</h3>
+        <h3 style="margin:0 0 14px;"><i class="fas fa-pen-to-square"></i> {{ t('member.my_posts') }} ({{ my_posts | length }})</h3>
         <div style="display:flex; flex-direction:column; gap:8px;">
             {% for p in my_posts %}
             <div style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px;">
@@ -82,13 +82,13 @@
                 <span style="font-size:12px; color:var(--muted); white-space:nowrap;">{{ p.created_at[:10] }}</span>
             </div>
             {% else %}
-            <p style="color:var(--muted); font-size:14px;">작성한 게시글이 없습니다.</p>
+            <p style="color:var(--muted); font-size:14px;">{{ t('member.no_posts') }}</p>
             {% endfor %}
         </div>
     </div>
 
     <div class="card">
-        <h3 style="margin:0 0 14px;"><i class="fas fa-comments"></i> 내가 쓴 댓글 ({{ my_comments | length }})</h3>
+        <h3 style="margin:0 0 14px;"><i class="fas fa-comments"></i> {{ t('member.my_comments') }} ({{ my_comments | length }})</h3>
         <div style="display:flex; flex-direction:column; gap:8px;">
             {% for c in my_comments %}
             <div style="padding:8px 0; border-bottom:1px solid var(--border); font-size:13px;">
@@ -99,26 +99,26 @@
                 <div style="margin-top:4px; opacity:0.9;">{{ c.co_content }}</div>
             </div>
             {% else %}
-            <p style="color:var(--muted); font-size:14px;">작성한 댓글이 없습니다.</p>
+            <p style="color:var(--muted); font-size:14px;">{{ t('member.no_comments') }}</p>
             {% endfor %}
         </div>
     </div>
 </div>
 
-<!-- 포인트 내역 (필터링) & 내 알림 -->
+<!-- Point History & Notifications -->
 <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:20px;">
     <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <h3 style="margin:0;"><i class="fas fa-coins"></i> 포인트 변동 내역</h3>
+            <h3 style="margin:0;"><i class="fas fa-coins"></i> {{ t('member.point_history') }}</h3>
             <div style="display:flex; gap:6px;">
-                <a href="/member/profile?pt_filter=all" class="btn {% if pt_filter == 'all' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">전체</a>
-                <a href="/member/profile?pt_filter=plus" class="btn {% if pt_filter == 'plus' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">적립(+)</a>
-                <a href="/member/profile?pt_filter=minus" class="btn {% if pt_filter == 'minus' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">차감(-)</a>
+                <a href="/member/profile?pt_filter=all" class="btn {% if pt_filter == 'all' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">{{ t('common.all') }}</a>
+                <a href="/member/profile?pt_filter=plus" class="btn {% if pt_filter == 'plus' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">{{ t('member.pt_plus') }}</a>
+                <a href="/member/profile?pt_filter=minus" class="btn {% if pt_filter == 'minus' %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">{{ t('member.pt_minus') }}</a>
             </div>
         </div>
         <table class="board-table">
             <thead>
-                <tr><th>내용</th><th>변동</th><th>잔액</th><th>일시</th></tr>
+                <tr><th>{{ t('member.pt_reason') }}</th><th>{{ t('member.pt_change') }}</th><th>{{ t('member.pt_balance') }}</th><th>{{ t('member.pt_date') }}</th></tr>
             </thead>
             <tbody>
                 {% for log in point_logs %}
@@ -131,29 +131,29 @@
                     <td style="font-size:12px; color:var(--muted);">{{ log.created_at }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="4" style="text-align:center; color:var(--muted);">해당 조건의 포인트 내역이 없습니다.</td></tr>
+                <tr><td colspan="4" style="text-align:center; color:var(--muted);">{{ t('member.no_points') }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
     <div class="card">
-        <h3 style="margin:0 0 14px;"><i class="fas fa-bell"></i> 내 알림</h3>
+        <h3 style="margin:0 0 14px;"><i class="fas fa-bell"></i> {{ t('member.my_noti') }}</h3>
         {% for n in notifications %}
         <div style="padding:10px 0; border-bottom:1px solid var(--border); font-size:14px;">
             <div>{{ n.message }}</div>
             <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:4px;">
                 <span>{{ n.created_at }}</span>
-                {% if n.target_url %}<a href="{{ n.target_url }}">확인하기 →</a>{% endif %}
+                {% if n.target_url %}<a href="{{ n.target_url }}">{{ t('common.check') }} →</a>{% endif %}
             </div>
         </div>
         {% else %}
-        <p style="color:var(--muted);">도착한 알림이 없습니다.</p>
+        <p style="color:var(--muted);">{{ t('member.no_noti') }}</p>
         {% endfor %}
     </div>
 </div>
 
-<!-- 연결된 소셜 계정 (OAuth2) -->
+<!-- Connected OAuth2 Accounts -->
 <div class="card" style="margin-top:20px;">
     <h3 style="margin:0 0 14px;"><i class="fas fa-link"></i> {{ t("oauth.connected_title") }}</h3>
     {% if enabled_oauth | length == 0 and oauth_links | length == 0 %}

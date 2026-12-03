@@ -7,6 +7,8 @@ pub mod level_service;
 pub mod memo_service;
 pub mod notification_service;
 pub mod oauth;
+pub mod payment_service;
+pub mod plugin_service;
 pub mod point_service;
 pub mod report_service;
 pub mod seo_service;

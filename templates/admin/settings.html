@@ -68,7 +68,7 @@
 <form action="/admin/settings" method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-    <!-- 1. 홈페이지 기본 설정 -->
+    <!-- 1. Site Settings -->
     <div class="card">
         <div class="section-head">
             <h3><i class="fas fa-globe"></i> {{ t("admin.sec1_title") }}</h3>
@@ -79,7 +79,7 @@
                 <input type="text" name="site_title" value="{{ settings.site_title }}" class="input" required>
             </div>
             <div class="set-field">
-                <label>사이트 설명 (SEO Meta Description)</label>
+                <label>{{ t('admin.site_desc_label') }}</label>
                 <input type="text" name="site_description" value="{{ settings.site_description }}" class="input" placeholder="구글 검색 결과에 표시될 사이트 한 줄 설명">
             </div>
             <div class="set-field">
@@ -117,7 +117,7 @@
         </div>
     </div>
 
-    <!-- 2. 전역 포인트 정책 -->
+    <!-- 2. Global Point Policy -->
     <div class="card" id="points">
         <div class="section-head">
             <h3><i class="fas fa-coins"></i> {{ t("admin.sec2_title") }}</h3>
@@ -151,7 +151,7 @@
         </div>
     </div>
 
-    <!-- 3. 게시판 기본 설정 & 스팸 방어 -->
+    <!-- 3. Board Defaults & Spam Filter -->
     <div class="card">
         <div class="section-head">
             <h3><i class="fas fa-shield-cat"></i> {{ t("admin.sec3_title") }}</h3>
@@ -177,7 +177,7 @@
         </div>
     </div>
 
-    <!-- 4. 회원가입 설정 -->
+    <!-- 4. Registration Settings -->
     <div class="card">
         <div class="section-head">
             <h3><i class="fas fa-user-plus"></i> {{ t("admin.sec4_title") }}</h3>
@@ -205,12 +205,12 @@
                 회원가입 <strong>이용약관</strong> 및 <strong>개인정보처리방침</strong>은 <strong style="color:var(--accent);">페이지 관리(/admin/pages)</strong>에서 정식 웹페이지로 세련되게 작성 및 편집할 수 있습니다.
             </div>
             <a href="/admin/pages" class="btn" style="padding:6px 14px; font-size:12px; white-space:nowrap;">
-                <i class="fas fa-arrow-up-right-from-square"></i> 페이지 관리 바로가기
+                <i class="fas fa-arrow-up-right-from-square"></i> {{ t('admin.pages_shortcut') }}
             </a>
         </div>
     </div>
 
-    <!-- 5. 접근 제어 & IP 보안 -->
+    <!-- 5. Access Control & IP Security -->
     <div class="card">
         <div class="section-head">
             <h3><i class="fas fa-ban"></i> {{ t("admin.sec5_title") }}</h3>
@@ -229,7 +229,7 @@
         </div>
     </div>
 
-    <!-- 6. 미디어 & 이미지 최적화 설정 -->
+    <!-- 6. Media & Image Optimization -->
     <div class="card">
         <div class="section-head">
             <h3><i class="fas fa-images"></i> {{ t("admin.sec6_title") }}</h3>
