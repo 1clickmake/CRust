@@ -17,7 +17,7 @@ use crate::services::{file_service, theme_service};
 use crate::state::AppState;
 use crate::storage::build_storage_backend;
 use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::middleware::{from_fn_with_state, Next};
+use axum::middleware::{from_fn, from_fn_with_state, Next};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
@@ -119,6 +119,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/admin/pages/delete/{slug}", post(web::admin::page_delete_submit))
         .route("/admin/oauth", get(web::oauth::admin_oauth_page))
         .route("/admin/oauth/save", post(web::oauth::admin_oauth_save))
+        .route("/admin/payment", get(web::payment::admin_payment_page))
+        .route("/admin/payment/save", post(web::payment::admin_payment_save))
+        .route("/admin/plugins", get(web::plugin::admin_plugins_page))
+        .route("/admin/plugins/install", post(web::plugin::admin_plugins_install))
+        .route("/admin/plugins/toggle", post(web::plugin::admin_plugins_toggle))
+        .route("/admin/plugins/delete", post(web::plugin::admin_plugins_delete))
+        .route("/admin/plugins/{id}/settings", get(web::plugin::admin_plugin_settings_page).post(web::plugin::admin_plugin_settings_save))
+        .route("/api/plugins/{id}/widget.js", get(web::plugin::api_plugin_widget_js))
+        .route("/api/payment/config", get(web::payment::api_payment_config))
+        .route("/api/payment/polar/checkout", post(web::payment::api_polar_checkout))
+        .route("/api/payment/polar/webhook", post(web::payment::api_polar_webhook))
+        .route("/api/payment/paypal/checkout", post(web::payment::api_paypal_checkout))
+        .route("/api/payment/paypal/return", get(web::payment::api_paypal_return))
+        .route("/api/payment/paypal/webhook", post(web::payment::api_paypal_webhook))
+        .route("/payment/complete", get(web::payment::payment_complete_page))
         .route("/admin/themes", get(web::admin::themes_page))
         .route("/admin/themes/activate", post(web::admin::themes_activate))
         .route("/admin/members", get(web::admin::members_page))
@@ -167,8 +182,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/theme-assets/{theme_name}/{*asset_path}", get(web::serve_theme_asset))
         .nest_service("/static", ServeDir::new("static"))
         .route("/uploads/{*key}", get(api::download::serve_upload_asset))
+        .fallback(error::fallback_handler)
         .layer(DefaultBodyLimit::max(max_body))
         .layer(from_fn_with_state(state.clone(), visitor_logger_middleware))
+        .layer(from_fn(error::error_page_middleware))
         .with_state(state);
 
     let addr = format!("{}:{}", cfg.server.host, cfg.server.port);
