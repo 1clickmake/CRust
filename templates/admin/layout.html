@@ -275,16 +275,6 @@
         </div>
     </div>
 
-    <div class="nav-group" data-group="plugins">
-        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
-            <span class="nav-group-label"><i class="fas fa-puzzle-piece"></i> {{ t("admin.grp_plugins") }}</span>
-            <i class="fas fa-chevron-down nav-chevron"></i>
-        </button>
-        <div class="nav-group-items">
-            <a href="/admin/plugins" class="nav"><i class="fas fa-store"></i> {{ t("admin.nav_plugins_market") }}</a>
-        </div>
-    </div>
-
     <div class="nav-group" data-group="members">
         <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
             <span class="nav-group-label"><i class="fas fa-user-shield"></i> {{ t("admin.grp_members") | default("Members & Points") }}</span>
@@ -307,6 +297,16 @@
             <a href="/admin/files" class="nav"><i class="fas fa-folder-open"></i> {{ t("admin.nav_files") }}</a>
             <a href="/admin/reports" class="nav"><i class="fas fa-flag"></i> {{ t("admin.nav_reports") }}</a>
             <a href="/admin/trash" class="nav"><i class="fas fa-trash-can"></i> {{ t("admin.nav_trash") }}</a>
+        </div>
+    </div>
+
+    <div class="nav-group" data-group="plugins">
+        <button type="button" class="nav-group-btn" onclick="rbToggleNavGroup(this)">
+            <span class="nav-group-label"><i class="fas fa-puzzle-piece"></i> {{ t("admin.grp_plugins") }}</span>
+            <i class="fas fa-chevron-down nav-chevron"></i>
+        </button>
+        <div class="nav-group-items">
+            <a href="/admin/plugins" class="nav"><i class="fas fa-store"></i> {{ t("admin.nav_plugins_market") }}</a>
         </div>
     </div>
 
