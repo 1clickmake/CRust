@@ -44,9 +44,9 @@ impl Default for SiteSettings {
     fn default() -> Self {
         Self {
             site_title: "CRust".to_string(),
-            site_description: "CRust — Rust(Axum + SQLite FTS5) 기반 고속 커뮤니티 포럼".to_string(),
+            site_description: "CRust — High-speed community forum built with Rust (Axum + SQLite FTS5)".to_string(),
             admin_email: "admin@example.com".to_string(),
-            default_lang: "ko".to_string(),
+            default_lang: "en".to_string(),
             page_rows: 15,
             write_pages: 10,
             analytics_script: String::new(),
@@ -99,7 +99,7 @@ pub async fn load_all(pool: &SqlitePool) -> SiteSettings {
             if v == "auto" || crate::i18n::is_supported_lang(&v) {
                 v
             } else {
-                "ko".to_string()
+                "en".to_string()
             }
         },
         page_rows: get_i64("page_rows", d.page_rows).clamp(5, 100),
@@ -132,8 +132,9 @@ pub async fn save_all(pool: &SqlitePool, s: &SiteSettings) -> Result<(), AppErro
     let valid_lang = if s.default_lang == "auto" || crate::i18n::is_supported_lang(&s.default_lang) {
         s.default_lang.clone()
     } else {
-        "ko".to_string()
+        "en".to_string()
     };
+    crate::i18n::set_cached_default_lang(&valid_lang);
 
     let pairs: [(&str, String); 24] = [
         ("site_title", s.site_title.trim().to_string()),

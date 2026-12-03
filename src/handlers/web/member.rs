@@ -294,7 +294,7 @@ pub async fn profile_update(
     let mb_email = form.mb_email.trim();
     if mb_name.is_empty() || mb_email.is_empty() || !mb_email.contains('@') {
         return Err(AppError::BadRequest(
-            "올바른 닉네임과 이메일 주소를 입력해주세요.".into(),
+            crate::i18n::tr_default("err.nick_email_required", &[]),
         ));
     }
 
@@ -304,7 +304,7 @@ pub async fn profile_update(
             let banned = raw.trim().to_lowercase();
             if !banned.is_empty() && mb_name.to_lowercase() == banned {
                 return Err(AppError::BadRequest(
-                    "사용할 수 없는 예약어/금지 닉네임입니다.".into(),
+                    crate::i18n::tr_default("err.reserved_id_nick", &[]),
                 ));
             }
         }
@@ -317,7 +317,7 @@ pub async fn profile_update(
             .fetch_one(&state.db)
             .await?;
     if dup.0 > 0 {
-        return Err(AppError::BadRequest("이미 사용 중인 이메일입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.duplicate_email", &[])));
     }
 
     sqlx::query(
@@ -341,16 +341,16 @@ pub async fn profile_password_update(
     auth.verify_csrf(form.csrf_token.as_deref())?;
 
     if !auth_service::verify_password(&form.current_password, &member.mb_password) {
-        return Err(AppError::Forbidden("현재 비밀번호가 일치하지 않습니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.wrong_current_password", &[])));
     }
     if form.new_password.len() < 4 {
         return Err(AppError::BadRequest(
-            "새 비밀번호는 4자 이상이어야 합니다.".into(),
+            crate::i18n::tr_default("err.password_min", &[]),
         ));
     }
     if form.new_password != form.confirm_password {
         return Err(AppError::BadRequest(
-            "새 비밀번호와 확인 비밀번호가 일치하지 않습니다.".into(),
+            crate::i18n::tr_default("err.password_mismatch", &[]),
         ));
     }
 

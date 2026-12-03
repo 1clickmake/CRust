@@ -122,7 +122,7 @@ pub async fn get_provider_config(
         .bind(provider)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| AppError::NotFound("지원하지 않는 소셜 로그인 제공자입니다.".into()))
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.oauth_unsupported", &[])))
 }
 
 pub async fn save_provider_config(
@@ -135,12 +135,12 @@ pub async fn save_provider_config(
     extra_config: &str,
 ) -> Result<(), AppError> {
     if resolve_provider(provider).is_none() {
-        return Err(AppError::BadRequest("알 수 없는 OAuth 제공자입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.oauth_unsupported", &[])));
     }
     let clean_extra = extra_config.trim();
     let final_extra = if clean_extra.is_empty() { "{}" } else { clean_extra };
     if serde_json::from_str::<serde_json::Value>(final_extra).is_err() {
-        return Err(AppError::BadRequest("extra_config는 유효한 JSON 형식이어야 합니다.".into()));
+        return Err(AppError::BadRequest("extra_config must be valid JSON.".into()));
     }
 
     sqlx::query(
@@ -184,7 +184,7 @@ pub async fn complete_oauth_login_or_link(
         if let Some((linked_mid,)) = existing_link {
             if linked_mid != m.id {
                 return Err(AppError::BadRequest(
-                    "이미 다른 회원 계정에 연결된 소셜 계정입니다.".into(),
+                    "This social account is already linked to another member.".into(),
                 ));
             }
             return Ok(None);
@@ -211,7 +211,7 @@ pub async fn complete_oauth_login_or_link(
         .bind(member_id)
         .fetch_optional(&state.db)
         .await?
-        .ok_or_else(|| AppError::Unauthorized("연결된 회원 계정을 찾을 수 없습니다.".into()))?;
+        .ok_or_else(|| AppError::Unauthorized(crate::i18n::tr_default("err.member_not_found", &[])))?;
 
         let (updated, session_id, _, _) = auth_service::finalize_login_session(
             &state.db,
@@ -259,7 +259,7 @@ pub async fn complete_oauth_login_or_link(
         let settings = settings_service::load_all(&state.db).await;
         if !settings.allow_register {
             return Err(AppError::Forbidden(
-                "현재 신규 회원가입이 중단되어 있습니다.".into(),
+                crate::i18n::tr_default("err.register_disabled", &[]),
             ));
         }
 

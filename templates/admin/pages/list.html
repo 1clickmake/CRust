@@ -60,12 +60,12 @@
                             <form action="/admin/pages/delete/{{ p.slug }}" method="post" style="margin:0; display:inline;" onsubmit="return confirm('{{ t('admin.pages_del_confirm') }}');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token | default('') }}">
                                 <button type="submit" class="btn" style="padding:4px 10px; font-size:12px; color:#ef4444; border-color:rgba(239, 68, 68, 0.3);">
-                                    <i class="fas fa-trash-can"></i> 삭제
+                                    <i class="fas fa-trash-can"></i> {{ t('common.delete') }}
                                 </button>
                             </form>
                             {% else %}
-                            <button type="button" class="btn" style="padding:4px 10px; font-size:12px; opacity:0.4; cursor:not-allowed;" title="기본 약관 페이지는 삭제할 수 없습니다." disabled>
-                                <i class="fas fa-lock"></i> 고정
+                            <button type="button" class="btn" style="padding:4px 10px; font-size:12px; opacity:0.4; cursor:not-allowed;" title="{{ t('err.cannot_delete_default_page') }}" disabled>
+                                <i class="fas fa-lock"></i> {{ t('admin.pinned') | default('Pinned') }}
                             </button>
                             {% endif %}
                         </div>
@@ -75,7 +75,7 @@
                 {% if pages | length == 0 %}
                 <tr>
                     <td colspan="5" style="padding:48px; text-align:center; color:var(--muted);">
-                        등록된 페이지가 없습니다. 상단의 '새 페이지 만들기'를 통해 생성해 보세요.
+                        {{ t('admin.pages_empty') | default('No custom pages yet.') }}
                     </td>
                 </tr>
                 {% endif %}

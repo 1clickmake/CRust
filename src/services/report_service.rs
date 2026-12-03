@@ -30,11 +30,11 @@ pub async fn create_report(
     reason: &str,
 ) -> Result<i64, AppError> {
     if target_type != "post" && target_type != "comment" && target_type != "member" {
-        return Err(AppError::BadRequest("유효하지 않은 신고 대상 유형입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_report_target", &[])));
     }
     let clean_reason = reason.trim();
     if clean_reason.is_empty() {
-        return Err(AppError::BadRequest("신고 사유를 입력해 주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.report_reason_required", &[])));
     }
 
     let dup: (i64,) = sqlx::query_as(
@@ -50,7 +50,7 @@ pub async fn create_report(
     if dup.0 > 0 {
         return Err(AppError::ApiError(
             StatusCode::CONFLICT,
-            "이미 검토 대기 중인 동일 신고가 있습니다.".into(),
+            "A pending report for this item already exists.".into(),
         ));
     }
 
@@ -118,7 +118,7 @@ pub async fn update_report_status(
     admin_note: Option<&str>,
 ) -> Result<(), AppError> {
     if status != "resolved" && status != "dismissed" && status != "pending" {
-        return Err(AppError::BadRequest("유효하지 않은 상태 값입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_status", &[])));
     }
     sqlx::query(
         "UPDATE reports

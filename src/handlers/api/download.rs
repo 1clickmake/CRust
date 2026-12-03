@@ -25,7 +25,7 @@ pub async fn download_file(
     if let Some(local_path) = state.storage.local_path(&record.bf_path) {
         let file = tokio::fs::File::open(&local_path)
             .await
-            .map_err(|_| AppError::NotFound("디스크에서 파일을 찾을 수 없습니다.".into()))?;
+            .map_err(|_| AppError::NotFound(crate::i18n::tr_default("err.file_not_found", &[])))?;
         let stream = ReaderStream::new(file);
         let body = Body::from_stream(stream);
         let mime = record
@@ -60,7 +60,7 @@ pub async fn serve_upload_asset(
 ) -> Result<impl IntoResponse, AppError> {
     let clean = key.trim_start_matches('/');
     if clean.contains("..") || !clean.starts_with("editor/") {
-        return Err(AppError::Forbidden("접근할 수 없는 경로입니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.edit_denied", &[])));
     }
 
     let mime = match clean.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
@@ -75,13 +75,13 @@ pub async fn serve_upload_asset(
         tokio::fs::read(&local_path)
             .await
             .map(bytes::Bytes::from)
-            .map_err(|_| AppError::NotFound("이미지를 찾을 수 없습니다.".into()))?
+            .map_err(|_| AppError::NotFound(crate::i18n::tr_default("err.image_not_found", &[])))?
     } else {
         state
             .storage
             .get(clean)
             .await
-            .map_err(|_| AppError::NotFound("원격 스토리지에서 이미지를 찾을 수 없습니다.".into()))?
+            .map_err(|_| AppError::NotFound(crate::i18n::tr_default("err.image_not_found", &[])))?
     };
 
     let mut resp = (StatusCode::OK, bytes).into_response();

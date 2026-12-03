@@ -32,13 +32,13 @@ impl AuthContext {
     pub fn require_member(&self) -> Result<&Member, AppError> {
         self.member
             .as_ref()
-            .ok_or_else(|| AppError::Unauthorized("로그인이 필요한 기능입니다.".into()))
+            .ok_or_else(|| AppError::Unauthorized(crate::i18n::tr_default("err.login_required", &[])))
     }
 
     pub fn require_admin(&self) -> Result<&Member, AppError> {
         let m = self.require_member()?;
         if m.mb_level < 10 {
-            return Err(AppError::Forbidden("최고 관리자(Lv.10) 권한이 필요합니다.".into()));
+            return Err(AppError::Forbidden(crate::i18n::tr_default("err.admin_only", &[])));
         }
         Ok(m)
     }
@@ -46,7 +46,7 @@ impl AuthContext {
     pub fn verify_csrf(&self, provided: Option<&str>) -> Result<(), AppError> {
         match provided {
             Some(tok) if !tok.is_empty() && tok == self.csrf_token => Ok(()),
-            _ => Err(AppError::Forbidden("유효하지 않은 보안 토큰(CSRF)입니다. 페이지를 새로고침 후 다시 시도해주세요.".into())),
+            _ => Err(AppError::Forbidden(crate::i18n::tr_default("err.invalid_csrf", &[]))),
         }
     }
 }
@@ -159,14 +159,14 @@ async fn check_ip_access(pool: &sqlx::SqlitePool, client_ip: &str) -> Result<(),
         && !settings_service::ip_matches_list(&settings.possible_ip, client_ip)
     {
         return Err(AppError::Forbidden(
-            "접근이 허용되지 않은 IP 주소입니다.".into(),
+            "Access denied from this IP address.".into(),
         ));
     }
     if !settings.intercept_ip.trim().is_empty()
         && settings_service::ip_matches_list(&settings.intercept_ip, client_ip)
     {
         return Err(AppError::Forbidden(
-            "관리자에 의해 접근이 차단된 IP 주소입니다.".into(),
+            "Access blocked by administrator.".into(),
         ));
     }
     Ok(())

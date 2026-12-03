@@ -34,7 +34,7 @@ pub async fn send_memo(
     let body = content.trim();
 
     if target_key.is_empty() || subj.is_empty() || body.is_empty() {
-        return Err(AppError::BadRequest("받는이, 제목, 내용을 모두 입력해 주세요.".into()));
+        return Err(AppError::BadRequest("Please enter recipient, subject, and message.".into()));
     }
 
     let receiver = sqlx::query_as::<_, Member>(
@@ -43,10 +43,10 @@ pub async fn send_memo(
     .bind(target_key)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("존재하지 않는 회원 아이디입니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.member_not_found", &[])))?;
 
     if receiver.id == sender.id {
-        return Err(AppError::BadRequest("자기 자신에게는 쪽지를 보낼 수 없습니다.".into()));
+        return Err(AppError::BadRequest("You cannot send a message to yourself.".into()));
     }
 
     let settings = settings_service::load_all(&state.db).await;

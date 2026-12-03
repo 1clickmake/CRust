@@ -94,7 +94,7 @@ pub async fn list(
     let board = board_service::get_board(&state, &bo_table).await?;
     if auth.level() < board.bo_list_level {
         return Err(AppError::Forbidden(format!(
-            "게시판 목록 보기 권한이 없습니다. (필요 레벨: {})",
+            "You do not have permission to view this board. (Required level: {})",
             board.bo_list_level
         )));
     }
@@ -134,7 +134,7 @@ pub async fn list(
         format!("{} - {}", board.bo_subject, settings.site_title)
     };
     let meta_description = format!(
-        "{} — 총 {}개의 게시글이 등록되어 있습니다.",
+        "{} — {} posts registered.",
         board.bo_subject, total_count
     );
     let json_ld = seo_service::build_board_json_ld(
@@ -260,7 +260,7 @@ pub async fn write_page(
     let board = board_service::get_board(&state, &bo_table).await?;
     if auth.level() < board.bo_write_level {
         return Err(AppError::Forbidden(format!(
-            "글쓰기 권한이 없습니다. (필요 레벨: {})",
+            "You do not have permission to write here. (Required level: {})",
             board.bo_write_level
         )));
     }
@@ -385,7 +385,7 @@ pub async fn comment_submit(
     let parent_id = match form.parent_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(raw) => Some(
             raw.parse::<i64>()
-                .map_err(|_| AppError::BadRequest("유효하지 않은 부모 댓글 ID입니다.".into()))?,
+                .map_err(|_| AppError::BadRequest(crate::i18n::tr_default("err.invalid_parent_comment", &[])))?,
         ),
         None => None,
     };

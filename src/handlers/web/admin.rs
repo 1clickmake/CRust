@@ -96,15 +96,15 @@ fn parse_user_agent_simple(ua: &str) -> String {
     }
     let u = ua.to_lowercase();
     let dev = if u.contains("mobile") || u.contains("android") || u.contains("iphone") || u.contains("ipad") {
-        "📱 모바일"
+        "📱 Mobile"
     } else {
         "💻 PC"
     };
-    let mut browser = "웹";
+    let mut browser = "Web";
     if u.contains("kakaotalk") {
-        browser = "카카오톡";
+        browser = "KakaoTalk";
     } else if u.contains("naver") {
-        browser = "네이버";
+        browser = "Naver";
     } else if u.contains("chrome") && !u.contains("edg") {
         browser = "Chrome";
     } else if u.contains("safari") && !u.contains("chrome") {
@@ -302,7 +302,7 @@ pub async fn visitors_page(
         .collect();
 
     let top_refs_db = sqlx::query_as::<_, (String, i64)>(
-        "SELECT CASE WHEN referrer IS NULL OR TRIM(referrer) = '' THEN '(직접 접속)' ELSE referrer END as ref_lbl, COUNT(*) as cnt
+        "SELECT CASE WHEN referrer IS NULL OR TRIM(referrer) = '' THEN '(Direct)' ELSE referrer END as ref_lbl, COUNT(*) as cnt
          FROM visitor_logs
          GROUP BY ref_lbl
          ORDER BY cnt DESC
@@ -876,7 +876,7 @@ pub async fn members_update(
             .point_reason
             .as_deref()
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or("관리자 수동 포인트 조정");
+            .unwrap_or("Admin manual point adjustment");
         point_service::apply_point(
             &state.db,
             &state.events,
@@ -973,7 +973,7 @@ pub async fn boards_create(
     let bo_table = form.bo_table.trim();
     if !is_safe_slug(bo_table) {
         return Err(AppError::BadRequest(
-            "게시판 코드는 영문, 숫자, -, _만 사용할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.invalid_board_code", &[]),
         ));
     }
     let skin = if is_safe_slug(form.bo_skin.trim()) {
@@ -1011,11 +1011,11 @@ pub async fn boards_update(
 
     let bo_table = form.bo_table.trim();
     if !is_safe_slug(bo_table) {
-        return Err(AppError::BadRequest("올바르지 않은 게시판 코드입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_board_code", &[])));
     }
     let subject = form.bo_subject.trim();
     if subject.is_empty() {
-        return Err(AppError::BadRequest("게시판 이름을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.board_title_required", &[])));
     }
     let skin = if is_safe_slug(form.bo_skin.trim()) {
         form.bo_skin.trim()
@@ -1047,7 +1047,7 @@ pub async fn boards_update(
     .await?;
 
     if res.rows_affected() == 0 {
-        return Err(AppError::NotFound("수정할 게시판을 찾을 수 없습니다.".into()));
+        return Err(AppError::NotFound(crate::i18n::tr_default("err.board_not_found", &[("bo_table", &bo_table)])));
     }
 
     Ok(Redirect::to("/admin/boards"))
@@ -1135,7 +1135,7 @@ pub async fn settings_update(
 
     let site_title = form.site_title.trim();
     if site_title.is_empty() {
-        return Err(AppError::BadRequest("홈페이지 제목을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.site_title_required", &[])));
     }
 
     let cur_settings = settings_service::load_all(&state.db).await;
@@ -1322,14 +1322,14 @@ pub async fn page_create_submit(
 
     let title = form.title.trim();
     if title.is_empty() {
-        return Err(AppError::BadRequest("페이지 제목을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.page_title_required", &[])));
     }
     let slug = form.slug.as_deref().unwrap_or("").trim().to_lowercase();
     if slug.is_empty() {
-        return Err(AppError::BadRequest("페이지 슬러그(URL 식별자)를 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.page_slug_required", &[])));
     }
     if !is_safe_slug(&slug) {
-        return Err(AppError::BadRequest("유효하지 않은 슬러그 형식입니다. 영문, 숫자, -, _ 만 허용됩니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_slug", &[])));
     }
 
     let exists: Option<(String,)> = sqlx::query_as("SELECT slug FROM custom_pages WHERE slug = ?")
@@ -1337,7 +1337,7 @@ pub async fn page_create_submit(
         .fetch_optional(&state.db)
         .await?;
     if exists.is_some() {
-        return Err(AppError::BadRequest("이미 사용 중인 페이지 슬러그입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.duplicate_slug", &[])));
     }
 
     let is_published = if form.is_published.is_some() { 1 } else { 0 };
@@ -1372,7 +1372,7 @@ pub async fn page_edit_page(
     .bind(&slug)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("해당 페이지를 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.page_not_found", &[])))?;
 
     let html = state.render_template(
         "admin/pages/form.html",
@@ -1396,7 +1396,7 @@ pub async fn page_edit_submit(
 
     let title = form.title.trim();
     if title.is_empty() {
-        return Err(AppError::BadRequest("페이지 제목을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.page_title_required", &[])));
     }
     let is_published = if form.is_published.is_some() { 1 } else { 0 };
 
@@ -1423,7 +1423,7 @@ pub async fn page_delete_submit(
     auth.verify_csrf(form.csrf_token.as_deref())?;
 
     if slug == "terms" || slug == "privacy" {
-        return Err(AppError::BadRequest("기본 필수 약관 페이지는 삭제할 수 없습니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.cannot_delete_default_page", &[])));
     }
 
     sqlx::query("DELETE FROM custom_pages WHERE slug = ?")

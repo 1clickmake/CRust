@@ -226,7 +226,7 @@ pub async fn custom_page_view(
     Query(q): Query<PreviewQuery>,
 ) -> Result<Html<String>, AppError> {
     if !crate::state::is_safe_slug(&slug) {
-        return Err(AppError::BadRequest("유효하지 않은 페이지 주소입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_slug", &[])));
     }
     let (theme, base) = build_base_context(&state, &auth, None, q.preview_theme.as_deref()).await?;
 

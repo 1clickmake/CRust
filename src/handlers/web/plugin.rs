@@ -222,7 +222,7 @@ pub async fn admin_plugin_settings_save(
     }
 
     let json_str = serde_json::to_string(&form)
-        .map_err(|e| AppError::Internal(format!("설정 저장 실패: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Failed to save settings: {}", e)))?;
     plugin_service::save_plugin_config(&state.db, &id, &json_str).await?;
     Ok(Redirect::to(&format!("/admin/plugins/{}/settings?saved=1", id)))
 }
@@ -262,7 +262,7 @@ pub async fn api_plugin_widget_js(
         .get("sponsor_tiers_json")
         .and_then(|raw| serde_json::from_str::<Vec<serde_json::Value>>(raw).ok())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| vec![serde_json::json!({ "label": "☕ 커피 1잔", "usd": pay_cfg.coffee_usd })]);
+        .unwrap_or_else(|| vec![serde_json::json!({ "label": "☕ Buy a Coffee", "usd": pay_cfg.coffee_usd })]);
 
     let cfg_json = serde_json::json!({
         "headline": headline,

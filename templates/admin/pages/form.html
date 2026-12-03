@@ -87,7 +87,7 @@
 
     document.addEventListener("DOMContentLoaded", function() {
         asamiyaEditors["content_html"] = new AsamiyaEditor("#asamiya-container-content_html", {
-            placeholder: "여기에 페이지 내용을 자유롭게 작성하거나 이미지/파일을 드래그해서 놓아보세요...",
+            placeholder: "{{ t('board.content_placeholder') | default('Write your content here or drag & drop images/files...') }}",
             height: "520px"
         });
         var initial = document.getElementById("content_html").value;
@@ -100,7 +100,7 @@
         if (asamiyaEditors["content_html"]) {
             var html = asamiyaEditors["content_html"].getHTML();
             if (!html || html.trim() === "" || html === "<p><br></p>" || html === "<br>") {
-                alert("본문 내용을 입력해 주세요.");
+                alert("{{ t('err.content_required') }}");
                 return false;
             }
             document.getElementById("content_html").value = html;

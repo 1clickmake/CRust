@@ -25,12 +25,12 @@ pub async fn submit_report(
     if auth.verify_csrf(extract_header_csrf(&headers)).is_err() {
         return Err(AppError::ApiError(
             StatusCode::FORBIDDEN,
-            "유효하지 않은 보안 토큰(CSRF)입니다.".into(),
+            crate::i18n::tr_default("err.invalid_csrf", &[]),
         ));
     }
 
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인 후 신고할 수 있습니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
 
     let report_id = report_service::create_report(

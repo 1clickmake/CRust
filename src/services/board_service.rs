@@ -70,7 +70,7 @@ pub async fn get_board(state: &AppState, bo_table: &str) -> Result<Board, AppErr
         .bind(bo_table)
         .fetch_optional(&state.db)
         .await?
-        .ok_or_else(|| AppError::NotFound(format!("존재하지 않는 게시판({})입니다.", bo_table)))
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.board_not_found", &[("bo_table", bo_table)])))
 }
 
 pub async fn list_posts(
@@ -202,14 +202,11 @@ pub async fn view_post(
     .bind(&board.bo_table)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("게시글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
     if user_level < board.bo_read_level {
-        return Err(AppError::Forbidden(format!(
-            "글 읽기 권한이 없습니다. (필요 레벨: {})",
-            board.bo_read_level
-        )));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.read_denied", &[("level", &board.bo_read_level.to_string())])));
     }
 
     if post.is_secret != 0 {
@@ -217,7 +214,7 @@ pub async fn view_post(
             .map(|m| m.mb_level >= 10 || post.member_id == Some(m.id))
             .unwrap_or(false);
         if !allowed {
-            return Err(AppError::Forbidden("비밀글은 작성자와 관리자만 열람할 수 있습니다.".into()));
+            return Err(AppError::Forbidden(crate::i18n::tr_default("err.secret_only", &[])));
         }
     }
 
@@ -256,7 +253,7 @@ pub async fn view_post(
             }
         } else if board.bo_read_point < 0 {
             return Err(AppError::Unauthorized(
-                "포인트가 차감되는 글은 로그인 후 열람할 수 있습니다.".into(),
+                crate::i18n::tr_default("err.point_read_login", &[]),
             ));
         }
     }
@@ -291,9 +288,9 @@ async fn check_write_policy(
     let settings = settings_service::load_all(&state.db).await;
 
     if let Some(word) = settings_service::find_filtered_word(&settings.filter_words, text_to_check) {
-        return Err(AppError::BadRequest(format!(
-            "금지어('{}')가 포함되어 작성할 수 없습니다.",
-            word
+        return Err(AppError::BadRequest(crate::i18n::tr_default(
+            "err.banned_word",
+            &[("word", &word)],
         )));
     }
 
@@ -322,9 +319,9 @@ async fn check_write_policy(
         if let Some(sec) = elapsed {
             if sec < settings.delay_sec {
                 let wait = settings.delay_sec - sec;
-                return Err(AppError::Forbidden(format!(
-                    "도배 방지를 위해 {}초 후에 다시 작성할 수 있습니다.",
-                    wait
+                return Err(AppError::Forbidden(crate::i18n::tr_default(
+                    "err.spam_delay",
+                    &[("sec", &wait.to_string())],
                 )));
             }
         }
@@ -351,20 +348,17 @@ pub async fn create_post(
 ) -> Result<i64, AppError> {
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
     if user_level < board.bo_write_level {
-        return Err(AppError::Forbidden(format!(
-            "글쓰기 권한이 없습니다. (필요 레벨: {})",
-            board.bo_write_level
-        )));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.write_denied", &[("level", &board.bo_write_level.to_string())])));
     }
 
     let subject = wr_subject.trim();
     if subject.is_empty() {
-        return Err(AppError::BadRequest("제목을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.title_required", &[])));
     }
 
     let clean_html = sanitize_editor_html(raw_content);
     if clean_html.trim().is_empty() {
-        return Err(AppError::BadRequest("내용을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.content_required", &[])));
     }
 
     check_write_policy(
@@ -384,14 +378,14 @@ pub async fn create_post(
         .map(|m| m.mb_name.as_str())
         .unwrap_or_else(|| wr_name.trim());
     if author_name.is_empty() {
-        return Err(AppError::BadRequest("작성자 이름을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.author_required", &[])));
     }
 
     let pw_hash = if member.is_none() {
         let raw_pw = wr_password.map(|s| s.trim()).unwrap_or("");
         if raw_pw.len() < 4 {
             return Err(AppError::BadRequest(
-                "비회원 글 작성 시 수정/삭제용 비밀번호를 4자 이상 입력해주세요.".into(),
+                crate::i18n::tr_default("err.guest_pw_min", &[]),
             ));
         }
         Some(auth_service::hash_password(raw_pw)?)
@@ -471,15 +465,12 @@ pub async fn create_comment(
 ) -> Result<i64, AppError> {
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
     if user_level < board.bo_comment_level {
-        return Err(AppError::Forbidden(format!(
-            "댓글 작성 권한이 없습니다. (필요 레벨: {})",
-            board.bo_comment_level
-        )));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.comment_denied", &[("level", &board.bo_comment_level.to_string())])));
     }
 
     let content = co_content.trim().to_string();
     if content.is_empty() {
-        return Err(AppError::BadRequest("댓글 내용을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.comment_required", &[])));
     }
 
     check_write_policy(
@@ -497,7 +488,7 @@ pub async fn create_comment(
         .map(|m| m.mb_name.as_str())
         .unwrap_or_else(|| co_name.trim());
     if author_name.is_empty() {
-        return Err(AppError::BadRequest("작성자 이름을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.author_required", &[])));
     }
 
     // Validate parent comment if replying
@@ -510,10 +501,10 @@ pub async fn create_comment(
         .fetch_optional(&state.db)
         .await?;
         let Some((p_post_id, p_member_id)) = parent_row else {
-            return Err(AppError::NotFound("답글을 달 원댓글을 찾을 수 없습니다.".into()));
+            return Err(AppError::NotFound(crate::i18n::tr_default("err.parent_comment_not_found", &[])));
         };
         if p_post_id != post.id {
-            return Err(AppError::BadRequest("잘못된 부모 댓글입니다.".into()));
+            return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_parent_comment", &[])));
         }
         parent_owner_id = p_member_id;
     }
@@ -638,22 +629,22 @@ fn verify_post_manage_permission(
             return Ok(());
         }
         return Err(AppError::Forbidden(
-            "본인 작성글 또는 관리자만 수정/삭제할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.edit_denied", &[]),
         ));
     }
 
     if post.member_id.is_some() {
         return Err(AppError::Forbidden(
-            "회원 작성글은 작성자 본인 또는 관리자만 수정/삭제할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.member_post_owner_only", &[]),
         ));
     }
 
     let pw_hash = post.wr_password.as_deref().ok_or_else(|| {
-        AppError::Forbidden("비밀번호가 설정되지 않은 글은 관리자만 수정/삭제할 수 있습니다.".into())
+        AppError::Forbidden(crate::i18n::tr_default("err.edit_denied", &[]))
     })?;
     let input_pw = guest_password.map(|s| s.trim()).unwrap_or("");
     if input_pw.is_empty() || !auth_service::verify_password(input_pw, pw_hash) {
-        return Err(AppError::Forbidden("비밀번호가 일치하지 않습니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.comment_pw_wrong", &[])));
     }
 
     Ok(())
@@ -672,23 +663,23 @@ pub async fn get_post_for_edit(
     .bind(&board.bo_table)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("게시글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
     if let Some(m) = member {
         if m.mb_level < 10 && post.member_id != Some(m.id) {
             return Err(AppError::Forbidden(
-                "본인 작성글 또는 관리자만 수정할 수 있습니다.".into(),
+                crate::i18n::tr_default("err.edit_denied", &[]),
             ));
         }
     } else {
         if post.member_id.is_some() {
             return Err(AppError::Forbidden(
-                "회원 작성글은 로그인 후 작성자 본인 또는 관리자만 수정할 수 있습니다.".into(),
+                crate::i18n::tr_default("err.member_post_owner_only", &[]),
             ));
         }
         if post.is_secret != 0 {
             return Err(AppError::Forbidden(
-                "비밀글은 작성자와 관리자만 열람/수정할 수 있습니다.".into(),
+                crate::i18n::tr_default("err.secret_only", &[]),
             ));
         }
     }
@@ -718,18 +709,18 @@ pub async fn update_post(
     .bind(&board.bo_table)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("게시글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
     verify_post_manage_permission(&post, member, guest_password)?;
 
     let subject = wr_subject.trim();
     if subject.is_empty() {
-        return Err(AppError::BadRequest("제목을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.title_required", &[])));
     }
 
     let clean_html = sanitize_editor_html(raw_content);
     if clean_html.trim().is_empty() {
-        return Err(AppError::BadRequest("내용을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.content_required", &[])));
     }
 
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
@@ -792,7 +783,7 @@ pub async fn soft_delete_post(
     .bind(&board.bo_table)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("게시글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
     verify_post_manage_permission(&post, member, guest_password)?;
 
@@ -875,22 +866,22 @@ fn verify_comment_manage_permission(
             return Ok(());
         }
         return Err(AppError::Forbidden(
-            "본인 댓글 또는 관리자만 수정/삭제할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.comment_owner_only", &[]),
         ));
     }
 
     if comment.member_id.is_some() {
         return Err(AppError::Forbidden(
-            "회원 댓글은 작성자 본인 또는 관리자만 수정/삭제할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.comment_owner_only", &[]),
         ));
     }
 
     let pw_hash = comment.co_password.as_deref().ok_or_else(|| {
-        AppError::Forbidden("비밀번호가 설정되지 않은 댓글은 관리자만 수정/삭제할 수 있습니다.".into())
+        AppError::Forbidden(crate::i18n::tr_default("err.comment_owner_only", &[]))
     })?;
     let input_pw = guest_password.map(|s| s.trim()).unwrap_or("");
     if input_pw.is_empty() || !auth_service::verify_password(input_pw, pw_hash) {
-        return Err(AppError::Forbidden("댓글 비밀번호가 일치하지 않습니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.comment_pw_wrong", &[])));
     }
     Ok(())
 }
@@ -913,13 +904,13 @@ pub async fn update_comment(
     .bind(post_id)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("댓글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.comment_not_found", &[])))?;
 
     verify_comment_manage_permission(&comment, member, guest_password)?;
 
     let content = co_content.trim().to_string();
     if content.is_empty() {
-        return Err(AppError::BadRequest("댓글 내용을 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.comment_required", &[])));
     }
 
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
@@ -951,7 +942,7 @@ pub async fn soft_delete_comment(
     .bind(post_id)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("댓글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.comment_not_found", &[])))?;
 
     verify_comment_manage_permission(&comment, member, guest_password)?;
 
@@ -989,7 +980,7 @@ pub async fn accept_qna_answer(
     comment_id: i64,
     member: Option<&Member>,
 ) -> Result<(), AppError> {
-    let actor = member.ok_or_else(|| AppError::Unauthorized("로그인이 필요합니다.".into()))?;
+    let actor = member.ok_or_else(|| AppError::Unauthorized(crate::i18n::tr_default("err.login_required", &[])))?;
     let post = sqlx::query_as::<_, Post>(
         "SELECT * FROM posts WHERE id = ? AND bo_table = ? AND deleted_at IS NULL",
     )
@@ -997,10 +988,10 @@ pub async fn accept_qna_answer(
     .bind(&board.bo_table)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("게시글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
     if actor.mb_level < 10 && post.member_id != Some(actor.id) {
-        return Err(AppError::Forbidden("질문 작성자 또는 관리자만 답변을 채택할 수 있습니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.qna_owner_only", &[])));
     }
 
     let comment = sqlx::query_as::<_, Comment>(
@@ -1010,14 +1001,14 @@ pub async fn accept_qna_answer(
     .bind(post.id)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("채택할 댓글을 찾을 수 없습니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.comment_not_found", &[])))?;
 
     let mut extra: serde_json::Value = serde_json::from_str(&post.extra_data).unwrap_or_else(|_| serde_json::json!({}));
     if !extra.is_object() {
         extra = serde_json::json!({});
     }
     if extra.get("qna_solved").and_then(|v| v.as_bool()).unwrap_or(false) {
-        return Err(AppError::BadRequest("이미 채택된 답변이 존재합니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.qna_already_accepted", &[])));
     }
 
     if let Some(obj) = extra.as_object_mut() {

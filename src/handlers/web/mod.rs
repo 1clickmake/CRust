@@ -115,7 +115,7 @@ pub async fn serve_theme_asset(
     } else if fallback.is_file() {
         fallback
     } else {
-        return Err(AppError::NotFound("테마 에셋을 찾을 수 없습니다.".into()));
+        return Err(AppError::NotFound(crate::i18n::tr_default("err.file_not_found", &[])));
     };
 
     let bytes = tokio::fs::read(&target).await?;

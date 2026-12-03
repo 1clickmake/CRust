@@ -55,7 +55,7 @@ pub async fn register_member(
     let settings = settings_service::load_all(pool).await;
     if !settings.allow_register {
         return Err(AppError::Forbidden(
-            "현재 신규 회원가입이 중단되어 있습니다.".into(),
+            crate::i18n::tr_default("err.register_disabled", &[]),
         ));
     }
 
@@ -65,14 +65,14 @@ pub async fn register_member(
 
     if mb_id.len() < 3 || mb_id.len() > 30 || !mb_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         return Err(AppError::BadRequest(
-            "아이디는 3~30자의 영문, 숫자, 밑줄(_)만 사용할 수 있습니다.".into(),
+            crate::i18n::tr_default("err.invalid_id_format", &[]),
         ));
     }
     if plain_pw.len() < 4 {
-        return Err(AppError::BadRequest("비밀번호는 4자 이상이어야 합니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.password_min", &[])));
     }
     if mb_name.is_empty() || mb_email.is_empty() || !mb_email.contains('@') {
-        return Err(AppError::BadRequest("닉네임과 올바른 이메일 주소를 입력해주세요.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.nick_email_required", &[])));
     }
 
     for raw in settings.prohibit_id.split(',') {
@@ -81,7 +81,7 @@ pub async fn register_member(
             && (mb_id.to_lowercase() == banned || mb_name.to_lowercase() == banned)
         {
             return Err(AppError::BadRequest(
-                "사용할 수 없는 예약어/금지 아이디 또는 닉네임입니다.".into(),
+                crate::i18n::tr_default("err.reserved_id_nick", &[]),
             ));
         }
     }
@@ -95,7 +95,7 @@ pub async fn register_member(
     .await?;
 
     if existing.0 > 0 {
-        return Err(AppError::BadRequest("이미 사용 중인 아이디 또는 이메일입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.duplicate_id_email", &[])));
     }
 
     let pw_hash = hash_password(plain_pw)?;
@@ -158,16 +158,16 @@ pub async fn login_member(
     .bind(mb_id.trim())
     .fetch_optional(pool)
     .await?
-    .ok_or_else(|| AppError::Unauthorized("아이디 또는 비밀번호가 일치하지 않습니다.".into()))?;
+    .ok_or_else(|| AppError::Unauthorized(crate::i18n::tr_default("err.invalid_credentials", &[])))?;
 
     if !verify_password(plain_pw, &member.mb_password) {
         return Err(AppError::Unauthorized(
-            "아이디 또는 비밀번호가 일치하지 않습니다.".into(),
+            crate::i18n::tr_default("err.invalid_credentials", &[]),
         ));
     }
 
     if member.is_blocked != 0 {
-        return Err(AppError::Forbidden("차단된 계정입니다. 관리자에게 문의하세요.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.banned_account", &[])));
     }
 
     finalize_login_session(pool, events, member, ip, user_agent, ttl_hours).await
@@ -184,7 +184,7 @@ pub async fn finalize_login_session(
     ttl_hours: i64,
 ) -> Result<(Member, String, String, i64), AppError> {
     if member.is_blocked != 0 {
-        return Err(AppError::Forbidden("차단된 계정입니다. 관리자에게 문의하세요.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.banned_account", &[])));
     }
 
     let login_point_cfg = get_site_config_i64(pool, "login_point", 100).await;

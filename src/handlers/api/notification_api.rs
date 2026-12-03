@@ -17,7 +17,7 @@ pub async fn list_notifications(
     auth: AuthContext,
 ) -> Result<Json<Value>, AppError> {
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인이 필요합니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
 
     let unread = notification_service::unread_count(&state.db, member.id).await?;
@@ -38,12 +38,12 @@ pub async fn mark_read(
     if auth.verify_csrf(extract_header_csrf(&headers)).is_err() {
         return Err(AppError::ApiError(
             StatusCode::FORBIDDEN,
-            "유효하지 않은 보안 토큰(CSRF)입니다.".into(),
+            crate::i18n::tr_default("err.invalid_csrf", &[]),
         ));
     }
 
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인이 필요합니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
 
     let updated = notification_service::mark_as_read(&state.db, member.id, noti_id).await?;
@@ -64,12 +64,12 @@ pub async fn mark_all_read(
     if auth.verify_csrf(extract_header_csrf(&headers)).is_err() {
         return Err(AppError::ApiError(
             StatusCode::FORBIDDEN,
-            "유효하지 않은 보안 토큰(CSRF)입니다.".into(),
+            crate::i18n::tr_default("err.invalid_csrf", &[]),
         ));
     }
 
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인이 필요합니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
 
     let updated_count = notification_service::mark_all_as_read(&state.db, member.id).await?;
@@ -85,7 +85,7 @@ pub async fn stream_notifications(
     auth: AuthContext,
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인이 필요합니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
     let uid = member.id;
     let rx = state.events.subscribe();

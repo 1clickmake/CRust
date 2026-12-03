@@ -50,7 +50,7 @@ pub fn process_uploaded_image(
     let img = image::load_from_memory(&data).map_err(|e| {
         AppError::ApiError(
             StatusCode::BAD_REQUEST,
-            format!("유효하지 않은 이미지 파일입니다: {}", e),
+            format!("Invalid image file: {}", e),
         )
     })?;
 
@@ -85,7 +85,7 @@ pub fn process_uploaded_image(
     working.write_to(&mut buf, target_format).map_err(|e| {
         AppError::ApiError(
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("이미지 변환 중 오류가 발생했습니다: {}", e),
+            format!("Image processing error: {}", e),
         )
     })?;
 

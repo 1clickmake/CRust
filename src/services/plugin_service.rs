@@ -120,17 +120,17 @@ pub async fn fetch_registry(registry_url: Option<&str>) -> Result<PluginRegistry
         .timeout(std::time::Duration::from_secs(10))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("플러그인 마켓 조회 실패: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Failed to fetch plugin marketplace: {}", e)))?;
 
     if !resp.status().is_success() {
         return Err(AppError::BadRequest(format!(
-            "마켓 응답 오류 (HTTP {})",
+            "Marketplace response error (HTTP {})",
             resp.status()
         )));
     }
     resp.json::<PluginRegistry>()
         .await
-        .map_err(|e| AppError::Internal(format!("registry.json 파싱 실패: {}", e)))
+        .map_err(|e| AppError::Internal(format!("Failed to parse registry.json: {}", e)))
 }
 
 pub async fn install_from_registry(
@@ -143,7 +143,7 @@ pub async fn install_from_registry(
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
         .collect();
     if clean_id.is_empty() {
-        return Err(AppError::BadRequest("유효하지 않은 플러그인 ID입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_plugin_id", &[])));
     }
 
     let base = raw_base_url
@@ -157,7 +157,7 @@ pub async fn install_from_registry(
         .plugins
         .into_iter()
         .find(|p| p.id == clean_id)
-        .ok_or_else(|| AppError::NotFound(format!("마켓에서 '{}' 플러그인을 찾을 수 없습니다.", clean_id)))?;
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.plugin_not_found", &[("id", &clean_id)])))?;
 
     let folder = if entry.folder.trim().is_empty() {
         clean_id.clone()
@@ -167,7 +167,7 @@ pub async fn install_from_registry(
 
     let install_dir = Path::new("plugins").join(&clean_id);
     std::fs::create_dir_all(&install_dir)
-        .map_err(|e| AppError::Internal(format!("플러그인 폴더 생성 실패: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Failed to create plugin directory: {}", e)))?;
 
     let client = reqwest::Client::new();
     let manifest_url = format!("{}/{}/plugin.json", base, folder);
@@ -177,16 +177,16 @@ pub async fn install_from_registry(
         .timeout(std::time::Duration::from_secs(10))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("plugin.json 다운로드 실패: {}", e)))?
+        .map_err(|e| AppError::Internal(format!("Failed to download plugin.json: {}", e)))?
         .text()
         .await
-        .map_err(|e| AppError::Internal(format!("plugin.json 읽기 실패: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Failed to read plugin.json: {}", e)))?;
 
     let manifest: PluginManifest = serde_json::from_str(&manifest_text)
-        .map_err(|e| AppError::BadRequest(format!("plugin.json 파싱 실패: {}", e)))?;
+        .map_err(|e| AppError::BadRequest(format!("Failed to parse plugin.json: {}", e)))?;
 
     std::fs::write(install_dir.join("plugin.json"), &manifest_text)
-        .map_err(|e| AppError::Internal(format!("plugin.json 저장 실패: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Failed to save plugin.json: {}", e)))?;
 
     // Download declared files (widgets, admin partials, migrations, etc.)
     let mut files_to_fetch = entry.files.clone();
@@ -278,7 +278,7 @@ pub async fn get_plugin(pool: &SqlitePool, id: &str) -> Result<InstalledPlugin, 
     .bind(id)
     .fetch_optional(pool)
     .await?
-    .ok_or_else(|| AppError::NotFound("설치된 플러그인을 찾을 수 없습니다.".into()))
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.installed_plugin_not_found", &[])))
 }
 
 pub async fn save_plugin_config(pool: &SqlitePool, id: &str, config_json: &str) -> Result<(), AppError> {

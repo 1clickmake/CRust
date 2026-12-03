@@ -165,9 +165,9 @@ fn normalize_error_message(status: StatusCode, raw: &str) -> String {
         return en.to_string();
     }
 
-    // If the message contains non-ASCII characters (e.g., remaining Korean text),
+    // If default site language is English and the message contains non-ASCII characters,
     // fall back to a clean English description for the status code.
-    if !trimmed.is_ascii() {
+    if crate::i18n::current_default_lang() == "en" && !trimmed.is_ascii() {
         return status_title_and_message(status).1.to_string();
     }
 

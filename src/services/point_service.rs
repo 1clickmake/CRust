@@ -40,7 +40,7 @@ pub async fn apply_point_in_tx(
     .await?;
 
     if res.rows_affected() == 0 {
-        return Err(AppError::Forbidden("보유 포인트가 부족합니다.".into()));
+        return Err(AppError::Forbidden(crate::i18n::tr_default("err.insufficient_points", &[])));
     }
 
     let (balance_after,): (i64,) = sqlx::query_as("SELECT mb_point FROM members WHERE id = ?")

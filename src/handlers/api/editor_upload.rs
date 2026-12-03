@@ -35,7 +35,7 @@ async fn handle_upload(
     if auth.verify_csrf(extract_header_csrf(&headers)).is_err() {
         return Err(AppError::ApiError(
             StatusCode::FORBIDDEN,
-            "유효하지 않은 보안 토큰(CSRF)입니다.".into(),
+            crate::i18n::tr_default("err.invalid_csrf", &[]),
         ));
     }
 
@@ -84,6 +84,6 @@ async fn handle_upload(
 
     Err(AppError::ApiError(
         StatusCode::BAD_REQUEST,
-        "업로드할 파일(file)이 전송되지 않았습니다.".into(),
+        "No file was uploaded.".into(),
     ))
 }

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 static GLOBAL_TRANSLATIONS: OnceLock<HashMap<String, HashMap<String, String>>> = OnceLock::new();
+static CACHED_DEFAULT_LANG: OnceLock<std::sync::RwLock<String>> = OnceLock::new();
 
 pub const LANG_COOKIE_NAME: &str = "rust_board_lang";
 
@@ -81,9 +82,9 @@ pub fn translate(
             return val.clone();
         }
     }
-    if lang != "ko" {
-        if let Some(ko_map) = translations.get("ko") {
-            if let Some(val) = ko_map.get(key) {
+    if lang != "en" {
+        if let Some(en_map) = translations.get("en") {
+            if let Some(val) = en_map.get(key) {
                 return val.clone();
             }
         }
@@ -116,7 +117,7 @@ pub fn resolve_lang(
         }
     }
 
-    "ko".to_string()
+    "en".to_string()
 }
 
 pub fn get_global_translations() -> &'static HashMap<String, HashMap<String, String>> {
@@ -134,7 +135,7 @@ pub async fn get_site_default_lang(pool: &sqlx::SqlitePool) -> String {
             return val;
         }
     }
-    "ko".to_string()
+    "en".to_string()
 }
 
 pub fn tr_sys(lang: &str, key: &str, vars: &[(&str, &str)]) -> String {
@@ -143,4 +144,21 @@ pub fn tr_sys(lang: &str, key: &str, vars: &[(&str, &str)]) -> String {
         msg = msg.replace(&format!("{{{}}}", k), v);
     }
     msg
+}
+
+pub fn set_cached_default_lang(lang: &str) {
+    let valid = if is_supported_lang(lang) { lang } else { "en" };
+    let lock = CACHED_DEFAULT_LANG.get_or_init(|| std::sync::RwLock::new("en".to_string()));
+    if let Ok(mut w) = lock.write() {
+        *w = valid.to_string();
+    }
+}
+
+pub fn current_default_lang() -> String {
+    let lock = CACHED_DEFAULT_LANG.get_or_init(|| std::sync::RwLock::new("en".to_string()));
+    lock.read().map(|r| r.clone()).unwrap_or_else(|_| "en".to_string())
+}
+
+pub fn tr_default(key: &str, vars: &[(&str, &str)]) -> String {
+    tr_sys(&current_default_lang(), key, vars)
 }

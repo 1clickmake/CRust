@@ -22,18 +22,18 @@ pub async fn vote_post(
     if auth.verify_csrf(extract_header_csrf(&headers)).is_err() {
         return Err(AppError::ApiError(
             StatusCode::FORBIDDEN,
-            "유효하지 않은 보안 토큰(CSRF)입니다.".into(),
+            crate::i18n::tr_default("err.invalid_csrf", &[]),
         ));
     }
 
     let member = auth.member.ok_or_else(|| {
-        AppError::ApiError(StatusCode::UNAUTHORIZED, "로그인 후 추천할 수 있습니다.".into())
+        AppError::ApiError(StatusCode::UNAUTHORIZED, crate::i18n::tr_default("err.login_required", &[]))
     })?;
 
     if req.vote_type != "good" && req.vote_type != "nogood" {
         return Err(AppError::ApiError(
             StatusCode::BAD_REQUEST,
-            "잘못된 추천 유형입니다.".into(),
+            "Invalid vote type.".into(),
         ));
     }
 
@@ -49,7 +49,7 @@ pub async fn vote_post(
     if inserted.rows_affected() == 0 {
         return Err(AppError::ApiError(
             StatusCode::CONFLICT,
-            "이미 추천/비추천 하신 게시글입니다.".into(),
+            "You have already voted on this post.".into(),
         ));
     }
 

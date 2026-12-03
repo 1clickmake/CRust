@@ -71,7 +71,7 @@ fn default_meta(slug: &str) -> ThemeMeta {
         slug: slug.to_string(),
         version: "1.0.0".to_string(),
         author: "Unknown".to_string(),
-        description: "커스텀 디자인 테마".to_string(),
+        description: "Custom design theme".to_string(),
         thumbnail: None,
     }
 }
@@ -112,16 +112,16 @@ pub fn resolve_board_template(theme: &str, bo_skin: &str, file_name: &str) -> St
 
 pub async fn activate_theme(state: &AppState, new_theme: &str) -> Result<(), AppError> {
     if !is_safe_slug(new_theme) {
-        return Err(AppError::BadRequest("유효하지 않은 테마 이름입니다.".into()));
+        return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_theme", &[])));
     }
     let theme_dir = Path::new("templates/themes").join(new_theme);
     if !theme_dir.is_dir() {
-        return Err(AppError::NotFound(format!("테마 '{}'을(를) 찾을 수 없습니다.", new_theme)));
+        return Err(AppError::NotFound(crate::i18n::tr_default("err.theme_not_found", &[("theme", new_theme)])));
     }
 
     sqlx::query(
         "INSERT INTO site_configs (cf_key, cf_value, description)
-         VALUES ('active_theme', ?, '현재 활성화된 사이트 디자인 테마 폴더명')
+         VALUES ('active_theme', ?, 'Active site design theme directory')
          ON CONFLICT(cf_key) DO UPDATE SET cf_value = excluded.cf_value",
     )
     .bind(new_theme)

@@ -219,10 +219,10 @@ pub async fn create_polar_checkout(
     metadata: serde_json::Value,
 ) -> Result<(String, String), AppError> {
     if !cfg.polar_enabled {
-        return Err(AppError::BadRequest("Polar 결제 플러그인이 비활성화되어 있습니다.".into()));
+        return Err(AppError::BadRequest("Polar payment is currently disabled.".into()));
     }
     if cfg.polar_access_token.is_empty() || product_id.is_empty() {
-        return Err(AppError::BadRequest("Polar 토큰 또는 상품 ID가 설정되지 않았습니다.".into()));
+        return Err(AppError::BadRequest("Polar token or product ID is not configured.".into()));
     }
 
     let api_url = if cfg.polar_server.eq_ignore_ascii_case("sandbox") {
@@ -258,7 +258,7 @@ pub async fn create_polar_checkout(
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("Polar 통신 오류: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("Polar communication error: {}", e)))?;
 
     let status = resp.status();
     let data: serde_json::Value = resp
@@ -268,7 +268,7 @@ pub async fn create_polar_checkout(
 
     if !status.is_success() {
         return Err(AppError::BadRequest(format!(
-            "Polar 결제창 생성 실패: {}",
+            "Failed to create Polar checkout: {}",
             data["detail"]
         )));
     }
@@ -276,7 +276,7 @@ pub async fn create_polar_checkout(
     let checkout_id = data["id"].as_str().unwrap_or("").to_string();
     let checkout_url = data["url"].as_str().unwrap_or("").to_string();
     if checkout_url.is_empty() {
-        return Err(AppError::Internal("Polar checkout_url이 비어 있습니다.".into()));
+        return Err(AppError::Internal("Polar checkout_url is empty.".into()));
     }
     Ok((checkout_id, checkout_url))
 }
@@ -336,10 +336,10 @@ fn paypal_api_base(mode: &str) -> &'static str {
 
 pub async fn get_paypal_access_token(cfg: &PaymentConfig) -> Result<String, AppError> {
     if !cfg.paypal_enabled {
-        return Err(AppError::BadRequest("PayPal 결제가 비활성화되어 있습니다.".into()));
+        return Err(AppError::BadRequest("PayPal payment is currently disabled.".into()));
     }
     if cfg.paypal_client_id.is_empty() || cfg.paypal_client_secret.is_empty() {
-        return Err(AppError::BadRequest("PayPal Client ID / Secret이 설정되지 않았습니다.".into()));
+        return Err(AppError::BadRequest("PayPal Client ID / Secret is not configured.".into()));
     }
     let url = format!("{}/v1/oauth2/token", paypal_api_base(&cfg.paypal_mode));
     let client = reqwest::Client::new();
@@ -350,17 +350,17 @@ pub async fn get_paypal_access_token(cfg: &PaymentConfig) -> Result<String, AppE
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("PayPal 인증 오류: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("PayPal authentication error: {}", e)))?;
 
     let status = resp.status();
     let data: serde_json::Value = resp.json().await.unwrap_or_else(|_| json!({}));
     if !status.is_success() {
-        return Err(AppError::BadRequest(format!("PayPal OAuth 실패: {}", data)));
+        return Err(AppError::BadRequest(format!("PayPal OAuth failed: {}", data)));
     }
     data["access_token"]
         .as_str()
         .map(|s| s.to_string())
-        .ok_or_else(|| AppError::Internal("PayPal access_token 누락".into()))
+        .ok_or_else(|| AppError::Internal("Missing PayPal access_token.".into()))
 }
 
 pub async fn create_paypal_order(
@@ -408,12 +408,12 @@ pub async fn create_paypal_order(
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("PayPal 주문 생성 오류: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("PayPal order creation error: {}", e)))?;
 
     let status = resp.status();
     let data: serde_json::Value = resp.json().await.unwrap_or_else(|_| json!({}));
     if !status.is_success() {
-        return Err(AppError::BadRequest(format!("PayPal 주문 생성 실패: {}", data)));
+        return Err(AppError::BadRequest(format!("Failed to create PayPal order: {}", data)));
     }
     let order_id = data["id"].as_str().unwrap_or("").to_string();
     let approve_url = data["links"]
@@ -430,7 +430,7 @@ pub async fn create_paypal_order(
         .to_string();
 
     if order_id.is_empty() || approve_url.is_empty() {
-        return Err(AppError::Internal("PayPal approve_url이 비어 있습니다.".into()));
+        return Err(AppError::Internal("PayPal approve_url is empty.".into()));
     }
     Ok((order_id, approve_url))
 }
@@ -447,12 +447,12 @@ pub async fn capture_paypal_order(cfg: &PaymentConfig, order_id: &str) -> Result
         .timeout(std::time::Duration::from_secs(15))
         .send()
         .await
-        .map_err(|e| AppError::Internal(format!("PayPal 결제 승인 오류: {}", e)))?;
+        .map_err(|e| AppError::Internal(format!("PayPal capture error: {}", e)))?;
 
     let status = resp.status();
     let data: serde_json::Value = resp.json().await.unwrap_or_else(|_| json!({}));
     if !status.is_success() {
-        return Err(AppError::BadRequest(format!("PayPal 결제 승인 실패: {}", data)));
+        return Err(AppError::BadRequest(format!("Failed to capture PayPal payment: {}", data)));
     }
     Ok(data)
 }

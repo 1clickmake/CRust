@@ -32,7 +32,7 @@ pub async fn upload_temp_file(
         return Err(AppError::ApiError(
             axum::http::StatusCode::PAYLOAD_TOO_LARGE,
             format!(
-                "파일 크기가 최대 허용치({}MB)를 초과했습니다.",
+                "File size exceeds the maximum allowed limit ({}MB).",
                 state.config.storage.max_file_size_mb
             ),
         ));
@@ -48,13 +48,13 @@ pub async fn upload_temp_file(
         if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
             return Err(AppError::ApiError(
                 axum::http::StatusCode::BAD_REQUEST,
-                "이미지 파일(jpg, jpeg, png, gif, webp)만 업로드 가능합니다.".into(),
+                "Only image files (jpg, jpeg, png, gif, webp) are allowed.".into(),
             ));
         }
     } else if ext.is_empty() || BLOCKED_EXTENSIONS.contains(&ext.as_str()) {
         return Err(AppError::ApiError(
             axum::http::StatusCode::BAD_REQUEST,
-            "보안상 허용되지 않는 파일 확장자입니다.".into(),
+            "This file extension is not allowed for security reasons.".into(),
         ));
     }
 
@@ -220,7 +220,7 @@ pub async fn authorize_and_record_download(
     .bind(file_uuid)
     .fetch_optional(&state.db)
     .await?
-    .ok_or_else(|| AppError::NotFound("존재하지 않거나 삭제된 파일입니다.".into()))?;
+    .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.file_not_found", &[])))?;
 
     let user_level = member.map(|m| m.mb_level).unwrap_or(1);
 
@@ -231,7 +231,7 @@ pub async fn authorize_and_record_download(
         .bind(post_id)
         .fetch_optional(&state.db)
         .await?
-        .ok_or_else(|| AppError::NotFound("연결된 게시글을 찾을 수 없습니다.".into()))?;
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.post_not_found", &[])))?;
 
         let board = sqlx::query_as::<_, Board>("SELECT * FROM boards WHERE bo_table = ?")
             .bind(&post.bo_table)
@@ -240,7 +240,7 @@ pub async fn authorize_and_record_download(
 
         if user_level < board.bo_download_level {
             return Err(AppError::Forbidden(format!(
-                "다운로드 권한이 없습니다. (필요 레벨: {})",
+                "You do not have permission to download this file. (Required level: {})",
                 board.bo_download_level
             )));
         }
@@ -281,7 +281,7 @@ pub async fn authorize_and_record_download(
                 }
             } else if board.bo_download_point < 0 {
                 return Err(AppError::Unauthorized(
-                    "포인트 차감 파일은 로그인 후 다운로드할 수 있습니다.".into(),
+                    crate::i18n::tr_default("err.point_read_login", &[]),
                 ));
             }
         }

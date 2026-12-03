@@ -69,7 +69,7 @@ async fn exchange_token_and_fetch_json(
         let st = token_resp.status();
         let body = token_resp.text().await.unwrap_or_default();
         return Err(AppError::Unauthorized(format!(
-            "소셜 로그인 토큰 교환에 실패했습니다 ({}): {}",
+            "Failed to exchange OAuth token ({}): {}",
             st, body
         )));
     }
@@ -82,7 +82,7 @@ async fn exchange_token_and_fetch_json(
     let access_token = token_json
         .get("access_token")
         .and_then(|v| v.as_str())
-        .ok_or_else(|| AppError::Unauthorized("OAuth access_token 응답이 비어 있습니다.".into()))?;
+        .ok_or_else(|| AppError::Unauthorized("OAuth access_token response is empty.".into()))?;
 
     let user_resp = client
         .get(userinfo_url)
@@ -96,7 +96,7 @@ async fn exchange_token_and_fetch_json(
     if !user_resp.status().is_success() {
         let st = user_resp.status();
         return Err(AppError::Unauthorized(format!(
-            "소셜 사용자 정보 조회에 실패했습니다 ({}).",
+            "Failed to fetch social user profile ({}).",
             st
         )));
     }
@@ -123,7 +123,7 @@ impl StandardOAuthSpec {
     ) -> Result<String, AppError> {
         if cfg.client_id.trim().is_empty() {
             return Err(AppError::BadRequest(format!(
-                "{} Client ID가 설정되지 않았습니다.",
+                "{} Client ID is not configured.",
                 cfg.display_name
             )));
         }
@@ -181,7 +181,7 @@ impl OAuthProvider for KakaoProvider {
         let json = KAKAO_SPEC.fetch_json(client, cfg, code, redirect_uri, None).await?;
         let id = json.get("id")
             .and_then(|v| v.as_i64().map(|n| n.to_string()).or_else(|| v.as_str().map(|s| s.to_string())))
-            .ok_or_else(|| AppError::Unauthorized("Kakao 사용자 ID를 확인할 수 없습니다.".into()))?;
+            .ok_or_else(|| AppError::Unauthorized("Unable to verify Kakao user ID.".into()))?;
         let account = json.get("kakao_account");
         let email = account.and_then(|a| a.get("email")).and_then(|v| v.as_str()).map(|s| s.to_string());
         let nickname = account
@@ -209,7 +209,7 @@ impl OAuthProvider for NaverProvider {
         let json = NAVER_SPEC.fetch_json(client, cfg, code, redirect_uri, Some(state_token)).await?;
         let resp = json.get("response").unwrap_or(&json);
         let id = resp.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())
-            .ok_or_else(|| AppError::Unauthorized("Naver 사용자 ID를 확인할 수 없습니다.".into()))?;
+            .ok_or_else(|| AppError::Unauthorized("Unable to verify Naver user ID.".into()))?;
         let email = resp.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
         let nickname = resp.get("nickname").or_else(|| resp.get("name"))
             .and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -233,7 +233,7 @@ impl OAuthProvider for GoogleProvider {
         let json = GOOGLE_SPEC.fetch_json(client, cfg, code, redirect_uri, None).await?;
         let id = json.get("sub").or_else(|| json.get("id"))
             .and_then(|v| v.as_str()).map(|s| s.to_string())
-            .ok_or_else(|| AppError::Unauthorized("Google 사용자 ID를 확인할 수 없습니다.".into()))?;
+            .ok_or_else(|| AppError::Unauthorized("Unable to verify Google user ID.".into()))?;
         let email = json.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
         let nickname = json.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
         Ok(OAuthUserInfo { provider_user_id: id, email, nickname })
@@ -256,7 +256,7 @@ impl OAuthProvider for GitHubProvider {
         let json = GITHUB_SPEC.fetch_json(client, cfg, code, redirect_uri, None).await?;
         let id = json.get("id")
             .and_then(|v| v.as_i64().map(|n| n.to_string()).or_else(|| v.as_str().map(|s| s.to_string())))
-            .ok_or_else(|| AppError::Unauthorized("GitHub 사용자 ID를 확인할 수 없습니다.".into()))?;
+            .ok_or_else(|| AppError::Unauthorized("Unable to verify GitHub user ID.".into()))?;
         let email = json.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
         let nickname = json.get("name").or_else(|| json.get("login"))
             .and_then(|v| v.as_str()).map(|s| s.to_string());
@@ -270,7 +270,7 @@ pub struct AppleProvider;
 impl OAuthProvider for AppleProvider {
     fn authorize_url(&self, cfg: &OAuthProviderConfig, redirect_uri: &str, state_token: &str) -> Result<String, AppError> {
         if cfg.client_id.trim().is_empty() {
-            return Err(AppError::BadRequest("Apple Services ID (Client ID)가 설정되지 않았습니다.".into()));
+            return Err(AppError::BadRequest("Apple Services ID (Client ID) is not configured.".into()));
         }
         let base = extra_str(cfg, "auth_url")
             .unwrap_or_else(|| "https://appleid.apple.com/auth/authorize".to_string());
@@ -294,13 +294,13 @@ impl OAuthProvider for AppleProvider {
             form.insert("code", code);
             let json = exchange_token_and_fetch_json(client, &token_url, &userinfo_url, form).await?;
             let id = json.get("sub").and_then(|v| v.as_str()).map(|s| s.to_string())
-                .ok_or_else(|| AppError::Unauthorized("Apple sub ID를 확인할 수 없습니다.".into()))?;
+                .ok_or_else(|| AppError::Unauthorized("Unable to verify Apple sub ID.".into()))?;
             let email = json.get("email").and_then(|v| v.as_str()).map(|s| s.to_string());
             let nickname = json.get("name").and_then(|v| v.as_str()).map(|s| s.to_string());
             return Ok(OAuthUserInfo { provider_user_id: id, email, nickname });
         }
         Err(AppError::BadRequest(
-            "Apple Sign-In 토큰 교환에는 extra_config의 team_id/key_id/.p8 서명 JWT(client_secret) 또는 토큰 프록시 URL 설정이 필요합니다.".into(),
+            "Apple Sign-In requires team_id/key_id/.p8 signed JWT (client_secret) or a token proxy URL in extra_config.".into(),
         ))
     }
 }

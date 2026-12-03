@@ -99,11 +99,11 @@ pub async fn oauth_start(
     Path(provider): Path<String>,
 ) -> Result<impl IntoResponse, AppError> {
     let adapter = oauth::resolve_provider(&provider)
-        .ok_or_else(|| AppError::NotFound("지원하지 않는 소셜 로그인 제공자입니다.".into()))?;
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.oauth_unsupported", &[])))?;
     let cfg = oauth::get_provider_config(&state.db, &provider).await?;
     if cfg.is_enabled == 0 {
         return Err(AppError::Forbidden(
-            "관리자가 아직 활성화하지 않은 소셜 로그인입니다.".into(),
+            "This social login provider has not been enabled by the administrator.".into(),
         ));
     }
 
@@ -134,35 +134,35 @@ pub async fn oauth_callback(
 ) -> Result<impl IntoResponse, AppError> {
     if let Some(err) = query.error {
         let msg = query.error_description.unwrap_or(err);
-        return Err(AppError::Unauthorized(format!("소셜 인증 취소 또는 오류: {}", msg)));
+        return Err(AppError::Unauthorized(format!("Social authentication cancelled or failed: {}", msg)));
     }
 
     let code = query
         .code
         .as_deref()
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| AppError::BadRequest("인증 코드(code)가 전달되지 않았습니다.".into()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::i18n::tr_default("err.oauth_code_missing", &[])))?;
     let state_param = query
         .state
         .as_deref()
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| AppError::BadRequest("보안 상태값(state)이 누락되었습니다.".into()))?;
+        .ok_or_else(|| AppError::BadRequest(crate::i18n::tr_default("err.oauth_state_missing", &[])))?;
 
     let stored = jar
         .get(OAUTH_STATE_COOKIE)
         .map(|c| c.value().to_string())
-        .ok_or_else(|| AppError::Forbidden("OAuth 세션 상태 쿠키가 만료되었습니다.".into()))?;
+        .ok_or_else(|| AppError::Forbidden(crate::i18n::tr_default("err.oauth_state_expired", &[])))?;
 
     let expected = format!("{}:{}", provider, state_param);
     if stored != expected {
-        return Err(AppError::Forbidden("유효하지 않은 OAuth State 값입니다.".into()));
+        return Err(AppError::Forbidden("Invalid OAuth state parameter.".into()));
     }
 
     let adapter = oauth::resolve_provider(&provider)
-        .ok_or_else(|| AppError::NotFound("지원하지 않는 소셜 로그인 제공자입니다.".into()))?;
+        .ok_or_else(|| AppError::NotFound(crate::i18n::tr_default("err.oauth_unsupported", &[])))?;
     let cfg = oauth::get_provider_config(&state.db, &provider).await?;
     if cfg.is_enabled == 0 {
-        return Err(AppError::Forbidden("비활성화된 소셜 로그인입니다.".into()));
+        return Err(AppError::Forbidden("This social login provider is currently disabled.".into()));
     }
 
     let origin = infer_origin(&headers, &state);

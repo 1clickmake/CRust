@@ -163,7 +163,7 @@ pub async fn api_polar_checkout(
     } else {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({ "success": false, "error": "지원하지 않는 상품 키입니다." })),
+            Json(json!({ "success": false, "error": "Unsupported product key." })),
         );
     };
 
@@ -291,7 +291,7 @@ pub async fn api_paypal_checkout(
     if product_key != "coffee" {
         return (
             StatusCode::BAD_REQUEST,
-            Json(json!({ "success": false, "error": "지원하지 않는 상품 키입니다." })),
+            Json(json!({ "success": false, "error": "Unsupported product key." })),
         );
     }
     let selected_usd = resolve_sponsor_amount_usd(&state.db, &cfg, req.amount_usd).await;
@@ -404,7 +404,7 @@ pub async fn payment_complete_page() -> impl IntoResponse {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>결제 완료 - CMAKE</title>
+  <title>Payment Complete - CRust</title>
   <style>
     body { margin:0; min-height:100vh; display:grid; place-items:center; background:#020617; color:#f8fafc; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; padding:20px; }
     .card { max-width:420px; width:100%; background:#0f172a; border:1px solid rgba(56,189,248,0.35); border-radius:18px; padding:32px; text-align:center; }
@@ -416,9 +416,9 @@ pub async fn payment_complete_page() -> impl IntoResponse {
 <body>
   <div class="card">
     <div style="font-size:44px;">☕💖</div>
-    <h2>후원 결제가 완료되었습니다!</h2>
-    <p>따뜻한 커피 한 잔의 응원 감사합니다.<br>CMAKE 신규 프로젝트 개발에 큰 힘이 됩니다!</p>
-    <a href="/board/pro_apply">포럼으로 돌아가기</a>
+    <h2>Thank you for your sponsorship!</h2>
+    <p>Thank you so much for your generous support.<br>It means a lot to our ongoing development!</p>
+    <a href="/">Back to Home</a>
   </div>
 </body>
 </html>"#,
