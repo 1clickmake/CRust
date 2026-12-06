@@ -93,6 +93,8 @@
                 </label>
                 {% elif f.type == "number" %}
                 <input type="number" name="{{ f.key }}" value="{{ cur_val }}" class="input" style="width:200px;">
+                {% elif f.type == "password" %}
+                <input type="password" name="{{ f.key }}" value="{{ cur_val }}" class="input" style="width:100%;" autocomplete="off">
                 {% else %}
                 <input type="text" name="{{ f.key }}" value="{{ cur_val }}" class="input" style="width:100%;">
                 {% endif %}

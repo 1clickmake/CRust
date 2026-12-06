@@ -42,11 +42,13 @@
                         <input type="hidden" name="plugin_id" value="{{ p.id }}">
                         <button type="submit" class="btn">{{ t("admin.plugins_btn_off") if p.enabled == 1 else t("admin.plugins_btn_on") }}</button>
                     </form>
+                    {% if p.plugin_type != "builtin" %}
                     <form action="/admin/plugins/delete" method="post" style="margin:0;" onsubmit="return confirm('{{ t("admin.plugins_del_confirm") }}');">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <input type="hidden" name="plugin_id" value="{{ p.id }}">
                         <button type="submit" class="btn" style="color:#f87171;">{{ t("admin.plugins_btn_del") }}</button>
                     </form>
+                    {% endif %}
                 </td>
             </tr>
             {% else %}

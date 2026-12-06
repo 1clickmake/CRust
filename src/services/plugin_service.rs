@@ -6,6 +6,7 @@ use std::path::Path;
 
 pub const DEFAULT_REGISTRY_URL: &str =
     "https://raw.githubusercontent.com/1clickmake/crust_plugin/main/registry.json";
+pub const BUILTIN_MESSENGER_ALERTS_ID: &str = "messenger_alerts";
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct InstalledPlugin {
@@ -309,6 +310,11 @@ pub async fn toggle_plugin(pool: &SqlitePool, id: &str) -> Result<(), AppError> 
 }
 
 pub async fn delete_plugin(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
+    if let Ok(p) = get_plugin(pool, id).await {
+        if p.plugin_type == "builtin" {
+            return Ok(());
+        }
+    }
     let clean_id: String = id
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')

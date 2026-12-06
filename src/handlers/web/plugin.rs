@@ -190,9 +190,16 @@ pub async fn admin_plugin_settings_save(
     auth.verify_csrf(csrf.as_deref())?;
 
     let plugin = plugin_service::get_plugin(&state.db, &id).await?;
-    let uses_payment = serde_json::from_str::<PluginManifest>(&plugin.manifest_json)
-        .map(|m| m.uses_payment)
-        .unwrap_or(false);
+    let manifest = serde_json::from_str::<PluginManifest>(&plugin.manifest_json).ok();
+    let uses_payment = manifest.as_ref().map(|m| m.uses_payment).unwrap_or(false);
+
+    if let Some(m) = &manifest {
+        for f in &m.admin_settings {
+            if f.field_type == "checkbox" && !form.contains_key(&f.key) {
+                form.insert(f.key.clone(), "0".to_string());
+            }
+        }
+    }
 
     if uses_payment {
         let pay_cfg = PaymentConfig {
