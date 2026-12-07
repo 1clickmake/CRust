@@ -108,7 +108,7 @@ class CEditor {
             <div class="ceditor-toolbar-group">
                 <button type="button" class="ceditor-btn" data-command="createLink" title="Insert Link"><i class="fas fa-link"></i></button>
                 <button type="button" class="ceditor-btn" data-command="insertImage" title="Insert Image"><i class="fas fa-image"></i></button>
-                <button type="button" class="ceditor-btn" data-command="insertFile" title="Attach File"><i class="fas fa-paperclip"></i></button>
+                ${this.options.fileUploadUrl ? '<button type="button" class="ceditor-btn" data-command="insertFile" title="Attach File"><i class="fas fa-paperclip"></i></button>' : ''}
                 <button type="button" class="ceditor-btn" data-command="insertYoutube" title="Embed YouTube"><i class="fab fa-youtube"></i></button>
                 <button type="button" class="ceditor-btn" data-command="insertTable" title="Insert Table"><i class="fas fa-table"></i></button>
             </div>
