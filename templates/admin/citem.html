@@ -65,6 +65,10 @@
                 <input type="file" name="thumbnail" accept="image/*" class="input" style="width:100%; box-sizing:border-box;">
             </div>
             <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">다운로드 가능 기간 (일, 기본 30일)</label>
+                <input type="number" min="1" max="3650" name="download_days" class="input" style="width:100%; box-sizing:border-box;" value="{% if edit_item %}{{ edit_item.download_days }}{% else %}30{% endif %}">
+            </div>
+            <div>
                 <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">배포 파일 (ZIP 등, 구매자 전용)</label>
                 <input type="file" name="package_file" class="input" style="width:100%; box-sizing:border-box;">
             </div>
@@ -97,6 +101,7 @@
                     <th>수단</th>
                     <th>금액</th>
                     <th>상태</th>
+                    <th>다운 / 만료일</th>
                     <th>주문/체크아웃 ID</th>
                     <th>일시</th>
                 </tr>
@@ -116,6 +121,7 @@
                         <span style="padding:2px 8px; border-radius:999px; background:rgba(245,158,11,0.16); color:#f59e0b; font-weight:700;">{{ o.status }}</span>
                         {% endif %}
                     </td>
+                    <td style="font-size:12px;">{{ o.order_dl_count }}회 / <span style="color:var(--muted);">{{ o.expires_at }}</span></td>
                     <td style="font-family:monospace; font-size:11.5px;">{{ o.provider_order_id }}</td>
                     <td style="font-size:12px; color:var(--muted);">{{ o.created_at }}</td>
                 </tr>

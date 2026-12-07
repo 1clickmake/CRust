@@ -119,9 +119,21 @@ pub async fn citem_detail_page(
 
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
     let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
-    let is_admin = auth.member.as_ref().map(|m| m.mb_level >= 10).unwrap_or(false);
-    let purchased = if let Some(m) = &auth.member {
-        is_admin || citem_service::has_purchased(&state.db, m.id, item.id).await
+
+    let access = if let Some(m) = &auth.member {
+        citem_service::get_active_order_access(&state.db, m.id, item.id).await
+    } else {
+        None
+    };
+    let purchased = access.is_some();
+    let already_downloaded = access.as_ref().map(|a| a.order_dl_count > 0).unwrap_or(false);
+    let expires_at = access.as_ref().map(|a| a.expires_at.clone()).unwrap_or_default();
+    let expired_before = if !purchased {
+        if let Some(m) = &auth.member {
+            citem_service::has_expired_order(&state.db, m.id, item.id).await
+        } else {
+            false
+        }
     } else {
         false
     };
@@ -132,6 +144,9 @@ pub async fn citem_detail_page(
         context! {
             item => item,
             purchased => purchased,
+            already_downloaded => already_downloaded,
+            expires_at => expires_at,
+            expired_before => expired_before,
             page_title => item.title,
             ..base
         },
@@ -158,12 +173,12 @@ pub async fn citem_order_submit(
         .await?
         .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
 
-    if citem_service::has_purchased(&state.db, member.id, item.id).await {
+    if citem_service::get_active_order_access(&state.db, member.id, item.id).await.is_some() {
         return Ok(Redirect::to("/mypage/citem").into_response());
     }
 
     if item.price_cents <= 0 {
-        citem_service::create_free_order(&state.db, member.id, item.id, &member.mb_email).await?;
+        citem_service::create_free_order(&state.db, member.id, item.id, &member.mb_email, item.download_days).await?;
         return Ok(Redirect::to("/mypage/citem?ordered=1").into_response());
     }
 
@@ -176,7 +191,7 @@ pub async fn citem_order_submit(
     }
 
     let origin = infer_origin(&headers, &state);
-    let success_url = format!("{}/citem/{}?paid=1", origin, item.slug);
+    let success_url = format!("{}/mypage/citem?paid=1", origin);
     let meta = json!({
         "product_key": format!("citem:{}", item.id),
         "citem_id": item.id,
@@ -202,6 +217,7 @@ pub async fn citem_order_submit(
         &checkout_id,
         &member.mb_email,
         item.price_cents,
+        item.download_days,
     )
     .await?;
 
@@ -246,9 +262,28 @@ pub async fn citem_download(
         .await?
         .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
 
+    let mut access = citem_service::get_active_order_access(&state.db, member.id, item.id).await;
+    if access.is_none() && item.price_cents <= 0 {
+        let oid = citem_service::create_free_order(
+            &state.db,
+            member.id,
+            item.id,
+            &member.mb_email,
+            item.download_days,
+        )
+        .await?;
+        access = Some(citem_service::CItemOrderAccess {
+            id: oid,
+            order_dl_count: 0,
+            expires_at: String::new(),
+        });
+    }
+
     let is_admin = member.mb_level >= 10;
-    if !is_admin && !citem_service::has_purchased(&state.db, member.id, item.id).await {
-        return Err(AppError::Forbidden("Purchase required to download this item.".into()));
+    if access.is_none() && !is_admin {
+        return Err(AppError::Forbidden(
+            "유효한 구매 내역이 없거나 다운로드 기간이 만료되었습니다. 새로 구매해 주세요.".into(),
+        ));
     }
 
     if item.file_path.is_empty() {
@@ -258,7 +293,7 @@ pub async fn citem_download(
     let bytes = fs::read(&item.file_path)
         .await
         .map_err(|_| AppError::NotFound("File missing on server.".into()))?;
-    let _ = citem_service::increment_download(&state.db, item.id).await;
+    let _ = citem_service::record_download(&state.db, item.id, access.map(|a| a.id)).await;
 
     let dl_name = if item.file_name.is_empty() {
         format!("{}.zip", item.slug)
@@ -326,6 +361,7 @@ pub async fn admin_citem_save(
     let mut slug = String::new();
     let mut target_app = "CRust".to_string();
     let mut price_usd: f64 = 0.0;
+    let mut download_days: i64 = 30;
     let mut polar_product_id = String::new();
     let mut demo_url = String::new();
     let mut description_html = String::new();
@@ -347,6 +383,7 @@ pub async fn admin_citem_save(
             "slug" => slug = field.text().await.unwrap_or_default(),
             "target_app" => target_app = field.text().await.unwrap_or_else(|_| "CRust".to_string()),
             "price_usd" => price_usd = field.text().await.unwrap_or_default().trim().parse::<f64>().unwrap_or(0.0),
+            "download_days" => download_days = field.text().await.unwrap_or_default().trim().parse::<i64>().unwrap_or(30),
             "polar_product_id" => polar_product_id = field.text().await.unwrap_or_default().trim().to_string(),
             "demo_url" => demo_url = field.text().await.unwrap_or_default().trim().to_string(),
             "description_html" => description_html = field.text().await.unwrap_or_default(),
@@ -413,6 +450,7 @@ pub async fn admin_citem_save(
         &saved_file_path,
         &saved_file_name,
         &clean_desc,
+        download_days,
         is_active,
     )
     .await?;

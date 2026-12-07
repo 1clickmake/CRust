@@ -243,14 +243,22 @@ pub async fn create_polar_checkout(
     let email_trimmed = buyer_email.trim();
     let is_valid_public_email = email_trimmed
         .split_once('@')
-        .map(|(local, domain)| !local.is_empty() && domain.contains('.') && !email_trimmed.contains(' '))
+        .map(|(local, domain)| {
+            let d = domain.to_lowercase();
+            !local.is_empty()
+                && d.contains('.')
+                && !email_trimmed.contains(' ')
+                && !matches!(d.as_str(), "test.com" | "example.com" | "example.org" | "example.net" | "localhost")
+                && !d.ends_with(".test")
+                && !d.ends_with(".local")
+        })
         .unwrap_or(false);
     if is_valid_public_email {
         body["customer_email"] = json!(email_trimmed);
     }
 
     let client = reqwest::Client::new();
-    let resp = client
+    let mut resp = client
         .post(api_url)
         .bearer_auth(&cfg.polar_access_token)
         .header("User-Agent", "CRust-Payment-Plugin/1.0")
@@ -260,11 +268,28 @@ pub async fn create_polar_checkout(
         .await
         .map_err(|e| AppError::Internal(format!("Polar communication error: {}", e)))?;
 
-    let status = resp.status();
-    let data: serde_json::Value = resp
+    let mut status = resp.status();
+    let mut data: serde_json::Value = resp
         .json()
         .await
         .unwrap_or_else(|_| json!({}));
+
+    if !status.is_success() && body.get("customer_email").is_some() {
+        if let Some(obj) = body.as_object_mut() {
+            obj.remove("customer_email");
+        }
+        resp = client
+            .post(api_url)
+            .bearer_auth(&cfg.polar_access_token)
+            .header("User-Agent", "CRust-Payment-Plugin/1.0")
+            .json(&body)
+            .timeout(std::time::Duration::from_secs(15))
+            .send()
+            .await
+            .map_err(|e| AppError::Internal(format!("Polar communication error: {}", e)))?;
+        status = resp.status();
+        data = resp.json().await.unwrap_or_else(|_| json!({}));
+    }
 
     if !status.is_success() {
         return Err(AppError::BadRequest(format!(

@@ -16,8 +16,31 @@ pub struct CItemProduct {
     pub file_name: String,
     pub description_html: String,
     pub download_count: i64,
+    pub download_days: i64,
     pub is_active: i64,
     pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct CItemPurchasedItem {
+    pub id: i64,
+    pub slug: String,
+    pub title: String,
+    pub target_app: String,
+    pub price_cents: i64,
+    pub file_name: String,
+    pub order_id: i64,
+    pub order_dl_count: i64,
+    pub expires_at: String,
+    pub is_expired: i64,
+    pub purchased_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct CItemOrderAccess {
+    pub id: i64,
+    pub order_dl_count: i64,
+    pub expires_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -33,7 +56,21 @@ pub struct CItemOrderView {
     pub payment_provider: String,
     pub provider_order_id: String,
     pub status: String,
+    pub expires_at: String,
+    pub order_dl_count: i64,
     pub created_at: String,
+}
+
+pub async fn ensure_citem_schema(pool: &SqlitePool) {
+    let _ = sqlx::query("ALTER TABLE plugin_citem_items ADD COLUMN download_days INTEGER NOT NULL DEFAULT 30")
+        .execute(pool)
+        .await;
+    let _ = sqlx::query("ALTER TABLE plugin_citem_orders ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''")
+        .execute(pool)
+        .await;
+    let _ = sqlx::query("ALTER TABLE plugin_citem_orders ADD COLUMN order_dl_count INTEGER NOT NULL DEFAULT 0")
+        .execute(pool)
+        .await;
 }
 
 pub async fn is_citem_enabled(pool: &SqlitePool) -> bool {
@@ -50,6 +87,7 @@ pub async fn list_active_items(
     pool: &SqlitePool,
     target_filter: Option<&str>,
 ) -> Result<Vec<CItemProduct>, AppError> {
+    ensure_citem_schema(pool).await;
     let target = target_filter.unwrap_or("").trim();
     if !target.is_empty() && target != "all" {
         Ok(sqlx::query_as::<_, CItemProduct>(
@@ -68,6 +106,7 @@ pub async fn list_active_items(
 }
 
 pub async fn list_all_items(pool: &SqlitePool) -> Result<Vec<CItemProduct>, AppError> {
+    ensure_citem_schema(pool).await;
     Ok(sqlx::query_as::<_, CItemProduct>(
         "SELECT * FROM plugin_citem_items ORDER BY id DESC",
     )
@@ -79,6 +118,7 @@ pub async fn get_item_by_slug(
     pool: &SqlitePool,
     slug: &str,
 ) -> Result<Option<CItemProduct>, AppError> {
+    ensure_citem_schema(pool).await;
     Ok(sqlx::query_as::<_, CItemProduct>(
         "SELECT * FROM plugin_citem_items WHERE slug = ? LIMIT 1",
     )
@@ -91,6 +131,7 @@ pub async fn get_item_by_id(
     pool: &SqlitePool,
     id: i64,
 ) -> Result<Option<CItemProduct>, AppError> {
+    ensure_citem_schema(pool).await;
     Ok(sqlx::query_as::<_, CItemProduct>(
         "SELECT * FROM plugin_citem_items WHERE id = ? LIMIT 1",
     )
@@ -113,8 +154,11 @@ pub async fn save_item(
     file_path: &str,
     file_name: &str,
     description_html: &str,
+    download_days: i64,
     is_active: i64,
 ) -> Result<i64, AppError> {
+    ensure_citem_schema(pool).await;
+    let days = download_days.clamp(1, 3650);
     if let Some(item_id) = id.filter(|&x| x > 0) {
         sqlx::query(
             "UPDATE plugin_citem_items
@@ -123,7 +167,7 @@ pub async fn save_item(
                  thumbnail_url = CASE WHEN ? != '' THEN ? ELSE thumbnail_url END,
                  file_path = CASE WHEN ? != '' THEN ? ELSE file_path END,
                  file_name = CASE WHEN ? != '' THEN ? ELSE file_name END,
-                 description_html = ?, is_active = ?
+                 description_html = ?, download_days = ?, is_active = ?
              WHERE id = ?",
         )
         .bind(slug)
@@ -139,6 +183,7 @@ pub async fn save_item(
         .bind(file_name)
         .bind(file_name)
         .bind(description_html)
+        .bind(days)
         .bind(is_active)
         .bind(item_id)
         .execute(pool)
@@ -147,8 +192,8 @@ pub async fn save_item(
     } else {
         let res = sqlx::query(
             "INSERT INTO plugin_citem_items
-             (slug, title, target_app, price_cents, polar_product_id, demo_url, thumbnail_url, file_path, file_name, description_html, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             (slug, title, target_app, price_cents, polar_product_id, demo_url, thumbnail_url, file_path, file_name, description_html, download_days, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(slug)
         .bind(title)
@@ -160,6 +205,7 @@ pub async fn save_item(
         .bind(file_path)
         .bind(file_name)
         .bind(description_html)
+        .bind(days)
         .bind(is_active)
         .execute(pool)
         .await?;
@@ -175,12 +221,39 @@ pub async fn delete_item(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-pub async fn has_purchased(pool: &SqlitePool, member_id: i64, item_id: i64) -> bool {
+/// Returns active (non-expired) paid order access for this member & item.
+pub async fn get_active_order_access(
+    pool: &SqlitePool,
+    member_id: i64,
+    item_id: i64,
+) -> Option<CItemOrderAccess> {
+    if member_id <= 0 {
+        return None;
+    }
+    ensure_citem_schema(pool).await;
+    sqlx::query_as::<_, CItemOrderAccess>(
+        "SELECT id, order_dl_count, expires_at
+         FROM plugin_citem_orders
+         WHERE member_id = ? AND item_id = ? AND status = 'paid'
+           AND (expires_at = '' OR expires_at >= datetime('now'))
+         ORDER BY id DESC LIMIT 1",
+    )
+    .bind(member_id)
+    .bind(item_id)
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None)
+}
+
+pub async fn has_expired_order(pool: &SqlitePool, member_id: i64, item_id: i64) -> bool {
     if member_id <= 0 {
         return false;
     }
     let row: Option<(i64,)> = sqlx::query_as(
-        "SELECT id FROM plugin_citem_orders WHERE member_id = ? AND item_id = ? AND status = 'paid' LIMIT 1",
+        "SELECT id FROM plugin_citem_orders
+         WHERE member_id = ? AND item_id = ? AND status = 'paid'
+           AND expires_at != '' AND expires_at < datetime('now')
+         LIMIT 1",
     )
     .bind(member_id)
     .bind(item_id)
@@ -195,23 +268,27 @@ pub async fn create_free_order(
     member_id: i64,
     item_id: i64,
     buyer_email: &str,
-) -> Result<(), AppError> {
-    if has_purchased(pool, member_id, item_id).await {
-        return Ok(());
+    download_days: i64,
+) -> Result<i64, AppError> {
+    ensure_citem_schema(pool).await;
+    if let Some(existing) = get_active_order_access(pool, member_id, item_id).await {
+        return Ok(existing.id);
     }
-    let order_id = format!("free_{}_{}", member_id, item_id);
-    sqlx::query(
+    let days = download_days.clamp(1, 3650);
+    let order_id = format!("free_{}_{}_{}", member_id, item_id, chrono::Utc::now().timestamp());
+    let res = sqlx::query(
         "INSERT INTO plugin_citem_orders
-         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status)
-         VALUES (?, ?, 0, 'free', ?, ?, 'paid')",
+         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status, expires_at, order_dl_count)
+         VALUES (?, ?, 0, 'free', ?, ?, 'paid', datetime('now', '+' || ? || ' days'), 0)",
     )
     .bind(member_id)
     .bind(item_id)
     .bind(order_id)
     .bind(buyer_email)
+    .bind(days)
     .execute(pool)
     .await?;
-    Ok(())
+    Ok(res.last_insert_rowid())
 }
 
 pub async fn create_pending_polar_order(
@@ -221,17 +298,21 @@ pub async fn create_pending_polar_order(
     checkout_id: &str,
     buyer_email: &str,
     amount_cents: i64,
+    download_days: i64,
 ) -> Result<(), AppError> {
+    ensure_citem_schema(pool).await;
+    let days = download_days.clamp(1, 3650);
     sqlx::query(
         "INSERT INTO plugin_citem_orders
-         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status)
-         VALUES (?, ?, ?, 'polar', ?, ?, 'pending')",
+         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status, expires_at, order_dl_count)
+         VALUES (?, ?, ?, 'polar', ?, ?, 'pending', datetime('now', '+' || ? || ' days'), 0)",
     )
     .bind(member_id)
     .bind(item_id)
     .bind(amount_cents)
     .bind(checkout_id)
     .bind(buyer_email)
+    .bind(days)
     .execute(pool)
     .await?;
     Ok(())
@@ -246,11 +327,16 @@ pub async fn mark_citem_order_paid(
     if checkout_id.is_empty() {
         return Ok(());
     }
+    ensure_citem_schema(pool).await;
     let _ = sqlx::query(
         "UPDATE plugin_citem_orders
          SET status = 'paid',
              buyer_email = CASE WHEN ? != '' THEN ? ELSE buyer_email END,
-             amount_cents = CASE WHEN ? > 0 THEN ? ELSE amount_cents END
+             amount_cents = CASE WHEN ? > 0 THEN ? ELSE amount_cents END,
+             expires_at = CASE
+                 WHEN expires_at = '' THEN datetime('now', '+30 days')
+                 ELSE expires_at
+             END
          WHERE provider_order_id = ?",
     )
     .bind(buyer_email)
@@ -266,13 +352,21 @@ pub async fn mark_citem_order_paid(
 pub async fn list_member_purchased_items(
     pool: &SqlitePool,
     member_id: i64,
-) -> Result<Vec<CItemProduct>, AppError> {
-    Ok(sqlx::query_as::<_, CItemProduct>(
-        "SELECT i.* FROM plugin_citem_items i
-         INNER JOIN plugin_citem_orders o ON o.item_id = i.id
+) -> Result<Vec<CItemPurchasedItem>, AppError> {
+    ensure_citem_schema(pool).await;
+    Ok(sqlx::query_as::<_, CItemPurchasedItem>(
+        "SELECT i.id, i.slug, i.title, i.target_app, i.price_cents, i.file_name,
+                o.id AS order_id, o.order_dl_count, o.expires_at,
+                CASE WHEN o.expires_at != '' AND o.expires_at < datetime('now') THEN 1 ELSE 0 END AS is_expired,
+                o.created_at AS purchased_at
+         FROM plugin_citem_orders o
+         INNER JOIN plugin_citem_items i ON i.id = o.item_id
          WHERE o.member_id = ? AND o.status = 'paid'
-         GROUP BY i.id
-         ORDER BY MAX(o.id) DESC",
+           AND o.id = (
+               SELECT MAX(o2.id) FROM plugin_citem_orders o2
+               WHERE o2.member_id = o.member_id AND o2.item_id = o.item_id AND o2.status = 'paid'
+           )
+         ORDER BY o.id DESC",
     )
     .bind(member_id)
     .fetch_all(pool)
@@ -283,13 +377,14 @@ pub async fn list_recent_orders(
     pool: &SqlitePool,
     limit: i64,
 ) -> Result<Vec<CItemOrderView>, AppError> {
+    ensure_citem_schema(pool).await;
     Ok(sqlx::query_as::<_, CItemOrderView>(
         "SELECT o.id, o.member_id, o.item_id,
                 COALESCE(i.title, '(삭제된 상품)') AS item_title,
                 COALESCE(i.slug, '') AS item_slug,
                 COALESCE(m.mb_name, m.mb_id, 'guest') AS buyer_name,
                 o.buyer_email, o.amount_cents, o.payment_provider,
-                o.provider_order_id, o.status, o.created_at
+                o.provider_order_id, o.status, o.expires_at, o.order_dl_count, o.created_at
          FROM plugin_citem_orders o
          LEFT JOIN plugin_citem_items i ON i.id = o.item_id
          LEFT JOIN members m ON m.id = o.member_id
@@ -301,10 +396,16 @@ pub async fn list_recent_orders(
     .await?)
 }
 
-pub async fn increment_download(pool: &SqlitePool, item_id: i64) -> Result<(), AppError> {
+pub async fn record_download(pool: &SqlitePool, item_id: i64, order_id: Option<i64>) -> Result<(), AppError> {
     sqlx::query("UPDATE plugin_citem_items SET download_count = download_count + 1 WHERE id = ?")
         .bind(item_id)
         .execute(pool)
         .await?;
+    if let Some(oid) = order_id {
+        let _ = sqlx::query("UPDATE plugin_citem_orders SET order_dl_count = order_dl_count + 1 WHERE id = ?")
+            .bind(oid)
+            .execute(pool)
+            .await;
+    }
     Ok(())
 }

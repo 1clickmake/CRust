@@ -14,9 +14,10 @@
             {% endif %}
         </div>
         <div style="flex:1 1 300px; display:flex; flex-direction:column; gap:12px;">
-            <div style="display:flex; gap:8px; align-items:center;">
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <span style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:rgba(99,102,241,0.14); color:var(--primary);">{{ item.target_app }}</span>
                 <span style="font-size:12.5px; color:var(--muted);"><i class="fas fa-download"></i> {{ item.download_count }}</span>
+                <span style="font-size:12px; color:var(--muted);">· 다운로드 기간 {{ item.download_days }}일</span>
             </div>
             <h1 style="margin:0; font-size:26px;">{{ item.title }}</h1>
             <div style="font-size:22px; font-weight:800;">
@@ -26,9 +27,22 @@
                 <span style="color:#38bdf8;">${{ item.price_cents / 100 }} USD</span>
                 {% endif %}
             </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+
+            {% if expired_before %}
+            <div style="padding:10px 12px; border-radius:10px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#f59e0b; font-size:13px; font-weight:600;">
+                ⏰ 다운로드 가능 기간이 만료되었습니다. 새로 구매해 주세요.
+            </div>
+            {% elif purchased and expires_at %}
+            <div style="font-size:12.5px; color:#10b981; font-weight:600;">
+                ✅ 구매 완료 · 다운로드 가능 (~ {{ expires_at }})
+            </div>
+            {% endif %}
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
                 {% if purchased %}
-                <a href="/citem/download/{{ item.id }}" class="btn btn-primary" download><i class="fas fa-download"></i> 파일 다운로드</a>
+                <a href="/citem/download/{{ item.id }}" class="btn btn-primary" download onclick="return citemCheckRedownload({{ 'true' if already_downloaded else 'false' }});">
+                    <i class="fas fa-download"></i> 파일 다운로드
+                </a>
                 <a href="/mypage/citem" class="btn"><i class="fas fa-box-open"></i> 내 구매함</a>
                 {% else %}
                 <form action="/citem/{{ item.slug }}/order" method="post" style="margin:0;">
@@ -37,7 +51,7 @@
                         {% if item.price_cents == 0 %}
                         <i class="fas fa-cart-plus"></i> 무료 구매하기 (0원)
                         {% else %}
-                        <i class="fas fa-credit-card"></i> Polar로 결제하기 (${{ item.price_cents / 100 }})
+                        <i class="fas fa-credit-card"></i> 구매하기 (${{ item.price_cents / 100 }})
                         {% endif %}
                     </button>
                 </form>
@@ -57,4 +71,13 @@
         {{ item.description_html | safe }}
     </div>
 </div>
+
+<script>
+function citemCheckRedownload(already) {
+    if (already) {
+        return confirm("이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?");
+    }
+    return true;
+}
+</script>
 {% endblock %}
