@@ -1,6 +1,7 @@
 {% extends layout_tpl %}
 {% block head_extra %}
 <link rel="stylesheet" href="/static/editor/ceditor/ceditor.css?v=1.1.0">
+<script defer src="https://cdn.jsdelivr.net/npm/@polar-sh/checkout@latest/dist/embed.global.js"></script>
 {% endblock %}
 
 {% block content %}
@@ -45,22 +46,25 @@
                 </a>
                 <a href="/mypage/citem" class="btn"><i class="fas fa-box-open"></i> 내 구매함</a>
                 {% else %}
+                {% if item.price_cents == 0 %}
                 <form action="/citem/{{ item.slug }}/order" method="post" style="margin:0;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-primary">
-                        {% if item.price_cents == 0 %}
                         <i class="fas fa-cart-plus"></i> 무료 구매하기 (0원)
-                        {% else %}
-                        <i class="fas fa-credit-card"></i> 구매하기 (${{ item.price_cents / 100 }})
-                        {% endif %}
                     </button>
                 </form>
+                {% else %}
+                <button type="button" class="btn btn-primary" onclick="citemPolarModalCheckout(this)">
+                    <i class="fas fa-credit-card"></i> 구매하기 (${{ item.price_cents / 100 }})
+                </button>
+                {% endif %}
                 {% endif %}
                 {% if item.demo_url %}
                 <a href="{{ item.demo_url }}" target="_blank" rel="noopener" class="btn"><i class="fas fa-play"></i> 미리보기</a>
                 {% endif %}
                 <a href="/citem" class="btn">목록으로</a>
             </div>
+            <div id="citemCheckoutMsg" style="display:none; font-size:13px; color:#f87171; margin-top:4px;"></div>
         </div>
     </div>
 </div>
@@ -78,6 +82,49 @@ function citemCheckRedownload(already) {
         return confirm("이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?");
     }
     return true;
+}
+
+async function citemPolarModalCheckout(btn) {
+    var msgEl = document.getElementById("citemCheckoutMsg");
+    if (msgEl) { msgEl.style.display = "none"; msgEl.textContent = ""; }
+    var origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 결제창 준비 중...';
+    try {
+        var res = await fetch("/api/citem/{{ item.slug }}/checkout", {
+            method: "POST",
+            headers: { "X-CSRF-Token": "{{ csrf_token }}" }
+        });
+        var data = await res.json().catch(function() { return {}; });
+        if (res.status === 401) {
+            window.location.href = data.login_url || "/member/login?next=/citem/{{ item.slug }}";
+            return;
+        }
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || "결제창을 여는데 실패했습니다.");
+        }
+        if (data.redirect_url) {
+            window.location.href = data.redirect_url;
+            return;
+        }
+        var embedApi = (window.Polar && window.Polar.EmbedCheckout) || window.PolarEmbedCheckout;
+        if (embedApi && typeof embedApi.create === "function") {
+            embedApi.create(data.checkout_url, { theme: "dark" });
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        } else {
+            window.location.href = data.checkout_url;
+        }
+    } catch (err) {
+        if (msgEl) {
+            msgEl.textContent = err && err.message ? err.message : "결제 처리 중 오류가 발생했습니다.";
+            msgEl.style.display = "block";
+        } else {
+            alert(err && err.message ? err.message : "결제 처리 중 오류가 발생했습니다.");
+        }
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }
 }
 </script>
 {% endblock %}

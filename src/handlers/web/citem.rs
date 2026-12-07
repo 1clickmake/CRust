@@ -4,6 +4,7 @@ use axum::{
     http::{header, HeaderMap, StatusCode},
     response::{Html, IntoResponse, Redirect, Response},
     Form,
+    Json,
 };
 use axum_extra::extract::cookie::CookieJar;
 use minijinja::context;
@@ -182,6 +183,16 @@ pub async fn citem_order_submit(
         return Ok(Redirect::to("/mypage/citem?ordered=1").into_response());
     }
 
+    let checkout_url = create_citem_polar_checkout_url(&state, &headers, member, &item).await?;
+    Ok(Redirect::to(&checkout_url).into_response())
+}
+
+async fn create_citem_polar_checkout_url(
+    state: &AppState,
+    headers: &HeaderMap,
+    member: &crate::models::member::Member,
+    item: &crate::models::citem::CItemProduct,
+) -> Result<String, AppError> {
     let cfg = payment_service::load_config(&state.db).await;
     if !cfg.polar_enabled || cfg.polar_access_token.is_empty() {
         return Err(AppError::BadRequest("Polar payment is not configured by admin.".into()));
@@ -190,7 +201,7 @@ pub async fn citem_order_submit(
         return Err(AppError::BadRequest("Polar Product ID is missing for this item.".into()));
     }
 
-    let origin = infer_origin(&headers, &state);
+    let origin = infer_origin(headers, state);
     let success_url = format!("{}/mypage/citem?paid=1", origin);
     let meta = json!({
         "product_key": format!("citem:{}", item.id),
@@ -221,7 +232,122 @@ pub async fn citem_order_submit(
     )
     .await?;
 
-    Ok(Redirect::to(&checkout_url).into_response())
+    Ok(checkout_url)
+}
+
+pub async fn api_citem_checkout(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> Response {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "success": false, "error": "CItem Market is not enabled." })),
+        )
+            .into_response();
+    }
+    let Some(member) = auth.member.as_ref() else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({
+                "success": false,
+                "error": "로그인이 필요합니다.",
+                "login_url": format!("/member/login?next=/citem/{}", slug),
+            })),
+        )
+            .into_response();
+    };
+    let csrf_token = headers
+        .get("x-csrf-token")
+        .and_then(|v| v.to_str().ok());
+    if auth.verify_csrf(csrf_token).is_err() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "success": false, "error": "보안 토큰이 만료되었습니다. 페이지를 새로고침해 주세요." })),
+        )
+            .into_response();
+    }
+
+    let item = match citem_service::get_item_by_slug(&state.db, &slug).await {
+        Ok(Some(it)) => it,
+        Ok(None) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "success": false, "error": "Item not found." })),
+            )
+                .into_response();
+        }
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "success": false, "error": e.to_string() })),
+            )
+                .into_response();
+        }
+    };
+
+    if citem_service::get_active_order_access(&state.db, member.id, item.id)
+        .await
+        .is_some()
+    {
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "already_purchased": true,
+                "redirect_url": "/mypage/citem",
+            })),
+        )
+            .into_response();
+    }
+
+    if item.price_cents <= 0 {
+        if let Err(e) = citem_service::create_free_order(
+            &state.db,
+            member.id,
+            item.id,
+            &member.mb_email,
+            item.download_days,
+        )
+        .await
+        {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "success": false, "error": e.to_string() })),
+            )
+                .into_response();
+        }
+        return (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "free": true,
+                "redirect_url": "/mypage/citem?ordered=1",
+            })),
+        )
+            .into_response();
+    }
+
+    match create_citem_polar_checkout_url(&state, &headers, member, &item).await {
+        Ok(checkout_url) => (
+            StatusCode::OK,
+            Json(json!({
+                "success": true,
+                "checkout_url": checkout_url,
+            })),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "success": false,
+                "error": e.to_string(),
+            })),
+        )
+            .into_response(),
+    }
 }
 
 pub async fn citem_my_page(

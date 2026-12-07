@@ -130,6 +130,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/citem", get(web::citem::citem_list_page))
         .route("/citem/{slug}", get(web::citem::citem_detail_page))
         .route("/citem/{slug}/order", post(web::citem::citem_order_submit))
+        .route("/api/citem/{slug}/checkout", post(web::citem::api_citem_checkout))
         .route("/citem/download/{id}", get(web::citem::citem_download))
         .route("/mypage/citem", get(web::citem::citem_my_page))
         .route("/admin/citem", get(web::citem::admin_citem_page))
