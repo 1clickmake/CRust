@@ -33,6 +33,10 @@ pub struct CItemOrderForm {
 pub struct AdminCItemQuery {
     pub edit_id: Option<i64>,
     pub saved: Option<String>,
+    pub date: Option<String>,
+    pub status: Option<String>,
+    pub sort: Option<String>,
+    pub page: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -456,7 +460,42 @@ pub async fn admin_citem_page(
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
     let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
     let items = citem_service::list_all_items(&state.db).await?;
-    let orders = citem_service::list_recent_orders(&state.db, 100).await?;
+    let today_kst = (chrono::Utc::now() + chrono::Duration::hours(9))
+        .format("%Y-%m-%d")
+        .to_string();
+    let filter_date = q
+        .date
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&today_kst)
+        .to_string();
+    let filter_status = q
+        .status
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("all")
+        .to_string();
+    let sort_by = q
+        .sort
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("latest")
+        .to_string();
+    let page = q.page.unwrap_or(1).max(1);
+    let per_page: i64 = 20;
+    let (orders, total_orders) = citem_service::list_orders_filtered(
+        &state.db,
+        if filter_date == "all" { None } else { Some(filter_date.as_str()) },
+        if filter_status == "all" { None } else { Some(filter_status.as_str()) },
+        &sort_by,
+        page,
+        per_page,
+    )
+    .await?;
+    let total_pages = ((total_orders + per_page - 1) / per_page).max(1);
     let edit_item = if let Some(eid) = q.edit_id {
         citem_service::get_item_by_id(&state.db, eid).await?
     } else {
@@ -477,6 +516,13 @@ pub async fn admin_citem_page(
         context! {
             items => items,
             orders => orders,
+            total_orders => total_orders,
+            page => page,
+            total_pages => total_pages,
+            filter_date => filter_date,
+            today_kst => today_kst,
+            filter_status => filter_status,
+            sort_by => sort_by,
             edit_item => edit_item,
             polar_ready => polar_ready,
             paypal_ready => paypal_ready,

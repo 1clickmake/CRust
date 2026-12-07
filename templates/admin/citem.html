@@ -99,7 +99,26 @@
 
 <!-- 실시간 주문 · Polar 결제 내역 -->
 <div class="card" style="margin-bottom:22px;">
-    <h3 style="margin:0 0 12px;"><i class="fas fa-receipt"></i> 실시간 주문 · Polar 결제 내역</h3>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;"><i class="fas fa-receipt"></i> 실시간 주문 · Polar 결제 내역 <span style="font-size:13px; color:var(--muted); font-weight:500;">({{ total_orders }}건)</span></h3>
+        <form method="get" action="/admin/citem" style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0;">
+            <input type="date" name="date" value="{% if filter_date != 'all' %}{{ filter_date }}{% endif %}" class="input" style="padding:5px 10px; font-size:12.5px;">
+            <select name="status" class="input" style="padding:5px 10px; font-size:12.5px;">
+                <option value="all" {% if filter_status == 'all' %}selected{% endif %}>전체 상태</option>
+                <option value="paid" {% if filter_status == 'paid' %}selected{% endif %}>paid (완료)</option>
+                <option value="pending" {% if filter_status == 'pending' %}selected{% endif %}>pending (대기)</option>
+                <option value="fail" {% if filter_status == 'fail' or filter_status == 'failed' %}selected{% endif %}>fail (실패)</option>
+            </select>
+            <select name="sort" class="input" style="padding:5px 10px; font-size:12.5px;">
+                <option value="latest" {% if sort_by == 'latest' %}selected{% endif %}>최신순</option>
+                <option value="status_asc" {% if sort_by == 'status_asc' %}selected{% endif %}>상태순 (paid 우선)</option>
+                <option value="status_desc" {% if sort_by == 'status_desc' %}selected{% endif %}>상태순 (pending/fail 우선)</option>
+            </select>
+            <button type="submit" class="btn btn-primary" style="padding:5px 12px; font-size:12.5px;">조회</button>
+            <a href="/admin/citem?date={{ today_kst }}&status={{ filter_status }}&sort={{ sort_by }}" class="btn" style="padding:5px 10px; font-size:12px;">오늘</a>
+            <a href="/admin/citem?date=all&status={{ filter_status }}&sort={{ sort_by }}" class="btn" style="padding:5px 10px; font-size:12px;">전체 날짜</a>
+        </form>
+    </div>
     <div style="overflow-x:auto;">
         <table class="table" style="width:100%; font-size:13px;">
             <thead>
@@ -126,6 +145,8 @@
                     <td>
                         {% if o.status == 'paid' %}
                         <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.16); color:#10b981; font-weight:700;">paid</span>
+                        {% elif o.status == 'fail' or o.status == 'failed' %}
+                        <span style="padding:2px 8px; border-radius:999px; background:rgba(239,68,68,0.16); color:#f87171; font-weight:700;">{{ o.status }}</span>
                         {% else %}
                         <span style="padding:2px 8px; border-radius:999px; background:rgba(245,158,11,0.16); color:#f59e0b; font-weight:700;">{{ o.status }}</span>
                         {% endif %}
@@ -135,11 +156,24 @@
                     <td style="font-size:12px; color:var(--muted);">{{ o.created_at }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">아직 주문 내역이 없습니다.</td></tr>
+                <tr><td colspan="9" style="text-align:center; color:var(--muted); padding:20px;">해당 조건의 주문 내역이 없습니다.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% if total_pages > 1 %}
+    <div style="display:flex; justify-content:center; align-items:center; gap:6px; margin-top:14px; flex-wrap:wrap;">
+        {% if page > 1 %}
+        <a href="/admin/citem?date={{ filter_date }}&status={{ filter_status }}&sort={{ sort_by }}&page={{ page - 1 }}" class="btn" style="padding:4px 10px; font-size:12px;">이전</a>
+        {% endif %}
+        {% for p in range(1, total_pages + 1) %}
+        <a href="/admin/citem?date={{ filter_date }}&status={{ filter_status }}&sort={{ sort_by }}&page={{ p }}" class="btn {% if p == page %}btn-primary{% endif %}" style="padding:4px 10px; font-size:12px;">{{ p }}</a>
+        {% endfor %}
+        {% if page < total_pages %}
+        <a href="/admin/citem?date={{ filter_date }}&status={{ filter_status }}&sort={{ sort_by }}&page={{ page + 1 }}" class="btn" style="padding:4px 10px; font-size:12px;">다음</a>
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
 
 <!-- 등록 상품 목록 -->

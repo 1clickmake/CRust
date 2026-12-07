@@ -373,6 +373,81 @@ pub async fn list_member_purchased_items(
     .await?)
 }
 
+pub async fn list_orders_filtered(
+    pool: &SqlitePool,
+    date_kst: Option<&str>,
+    status_filter: Option<&str>,
+    sort_by: &str,
+    page: i64,
+    per_page: i64,
+) -> Result<(Vec<CItemOrderView>, i64), AppError> {
+    ensure_citem_schema(pool).await;
+    let mut conds: Vec<String> = Vec::new();
+    let mut binds: Vec<String> = Vec::new();
+
+    if let Some(d) = date_kst {
+        let trimmed = d.trim();
+        if !trimmed.is_empty() && trimmed != "all" {
+            conds.push("date(o.created_at, '+9 hours') = ?".to_string());
+            binds.push(trimmed.to_string());
+        }
+    }
+    if let Some(st) = status_filter {
+        let s = st.trim().to_lowercase();
+        if s == "paid" || s == "pending" {
+            conds.push("LOWER(o.status) = ?".to_string());
+            binds.push(s);
+        } else if s == "fail" || s == "failed" {
+            conds.push("LOWER(o.status) IN ('fail', 'failed')".to_string());
+        }
+    }
+
+    let where_sql = if conds.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", conds.join(" AND "))
+    };
+
+    let order_sql = match sort_by {
+        "status_asc" => "ORDER BY CASE LOWER(o.status) WHEN 'paid' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END ASC, o.id DESC",
+        "status_desc" => "ORDER BY CASE LOWER(o.status) WHEN 'fail' THEN 1 WHEN 'failed' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END ASC, o.id DESC",
+        _ => "ORDER BY o.id DESC",
+    };
+
+    let count_sql = format!("SELECT COUNT(*) FROM plugin_citem_orders o {}", where_sql);
+    let mut count_q = sqlx::query_as::<_, (i64,)>(&count_sql);
+    for b in &binds {
+        count_q = count_q.bind(b);
+    }
+    let total: i64 = count_q.fetch_one(pool).await.map(|r| r.0).unwrap_or(0);
+
+    let limit = per_page.clamp(1, 200);
+    let offset = (page.max(1) - 1) * limit;
+
+    let data_sql = format!(
+        "SELECT o.id, o.member_id, o.item_id,
+                COALESCE(i.title, '(삭제된 상품)') AS item_title,
+                COALESCE(i.slug, '') AS item_slug,
+                COALESCE(m.mb_name, m.mb_id, 'guest') AS buyer_name,
+                o.buyer_email, o.amount_cents, o.payment_provider,
+                o.provider_order_id, o.status, o.expires_at, o.order_dl_count,
+                datetime(o.created_at, '+9 hours') AS created_at
+         FROM plugin_citem_orders o
+         LEFT JOIN plugin_citem_items i ON i.id = o.item_id
+         LEFT JOIN members m ON m.id = o.member_id
+         {}
+         {}
+         LIMIT ? OFFSET ?",
+        where_sql, order_sql
+    );
+    let mut data_q = sqlx::query_as::<_, CItemOrderView>(&data_sql);
+    for b in &binds {
+        data_q = data_q.bind(b);
+    }
+    let rows = data_q.bind(limit).bind(offset).fetch_all(pool).await?;
+    Ok((rows, total))
+}
+
 pub async fn list_recent_orders(
     pool: &SqlitePool,
     limit: i64,
