@@ -287,7 +287,7 @@ pub async fn list_recent_orders(
         "SELECT o.id, o.member_id, o.item_id,
                 COALESCE(i.title, '(삭제된 상품)') AS item_title,
                 COALESCE(i.slug, '') AS item_slug,
-                COALESCE(m.mb_nick, m.mb_id, 'guest') AS buyer_name,
+                COALESCE(m.mb_name, m.mb_id, 'guest') AS buyer_name,
                 o.buyer_email, o.amount_cents, o.payment_provider,
                 o.provider_order_id, o.status, o.created_at
          FROM plugin_citem_orders o
