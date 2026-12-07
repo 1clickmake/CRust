@@ -224,6 +224,15 @@ pub async fn view(
         if og_image.is_empty() { None } else { Some(&og_image) },
     );
 
+    let file_rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT file_uuid, bf_download_count FROM post_files WHERE post_id = ? AND status = 'active'",
+    )
+    .bind(post.id)
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+    let file_counts: std::collections::HashMap<String, i64> = file_rows.into_iter().collect();
+
     let tpl = theme_service::resolve_board_template(&theme, &board.bo_skin, "view.html");
     let html = state.render_template(
         &tpl,
@@ -232,6 +241,7 @@ pub async fn view(
             post => post,
             comments => comment_views,
             post_extra => post_extra,
+            file_counts => file_counts,
             page_title => page_title,
             og_title => og_title,
             og_description => og_description,

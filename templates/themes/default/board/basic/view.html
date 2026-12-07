@@ -1,7 +1,7 @@
 {% extends layout_tpl %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/editor/ceditor/ceditor.css?v=1.0.2">
+<link rel="stylesheet" href="/static/editor/ceditor/ceditor.css?v=1.0.3">
 {% endblock %}
 
 {% block content %}
@@ -210,5 +210,30 @@ async function rbReportTarget(targetType, targetId) {
     }
     alert("{{ t('report.submitted') }}");
 }
+(function() {
+    const counts = {{ file_counts | default({}) | tojson }};
+    document.querySelectorAll('.ceditor-file-card, .asamiya-file-card').forEach(card => {
+        const dlBtn = card.querySelector('a.btn-download');
+        if (dlBtn) {
+            dlBtn.removeAttribute('target');
+            dlBtn.setAttribute('download', '');
+        }
+        const uuid = card.getAttribute('data-file-uuid');
+        const sizeEl = card.querySelector('.file-size');
+        if (uuid && sizeEl && Object.prototype.hasOwnProperty.call(counts, uuid)) {
+            const wrap = document.createElement('span');
+            wrap.className = 'rb-dl-badge';
+            wrap.style.marginLeft = '6px';
+            wrap.innerHTML = '· <i class="fas fa-download"></i> <strong class="rb-dl-num">' + counts[uuid] + '</strong>';
+            sizeEl.appendChild(wrap);
+            if (dlBtn) {
+                dlBtn.addEventListener('click', function() {
+                    const numEl = wrap.querySelector('.rb-dl-num');
+                    if (numEl) numEl.textContent = String((parseInt(numEl.textContent, 10) || 0) + 1);
+                });
+            }
+        }
+    });
+})();
 </script>
 {% endblock %}

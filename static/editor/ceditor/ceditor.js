@@ -359,7 +359,7 @@ class CEditor {
                             <span class="file-name">${this.escapeHtml(result.name)}</span>
                             <span class="file-size">${sizeText}</span>
                         </div>
-                        <a href="${this.escapeHtml(result.download_url)}" class="btn-download" target="_blank" rel="noopener noreferrer">다운로드</a>
+                        <a href="${this.escapeHtml(result.download_url)}" class="btn-download" download>다운로드</a>
                     </div><p><br></p>`;
                 this.contentArea.focus();
                 document.execCommand('insertHTML', false, cardHtml);
