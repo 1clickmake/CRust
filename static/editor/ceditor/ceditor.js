@@ -1,19 +1,25 @@
 /**
- * Asamiya Editor (Vanilla JS) + Rust Board Smart Inline Attachment Extension
- * Zero-dependency, ultra-lightweight pure Vanilla JS web editor
+ * CEditor (Pure Vanilla JS)
+ * Zero-dependency, ultra-lightweight WYSIWYG rich text editor with Glassmorphism UI,
+ * Drag & Drop image/file upload, Smart File Card, YouTube embed, Table, and HTML mode.
+ * https://github.com/1clickmake/CEditor
  */
 
-class AsamiyaEditor {
+class CEditor {
     constructor(selector, options = {}) {
-        this.container = document.querySelector(selector);
+        this.container = typeof selector === 'string' ? document.querySelector(selector) : selector;
         if (!this.container) {
-            console.error(`AsamiyaEditor Error: Selector '${selector}' not found.`);
+            console.error(`CEditor Error: Selector '${selector}' not found.`);
             return;
         }
 
         this.options = {
             placeholder: options.placeholder || '여기에 내용을 입력하세요...',
             height: options.height || '300px',
+            imageUploadUrl: options.imageUploadUrl || (typeof ceditorUploadUrl !== 'undefined' ? ceditorUploadUrl : (typeof asamiyaEditorUploadUrl !== 'undefined' ? asamiyaEditorUploadUrl : '')),
+            fileUploadUrl: options.fileUploadUrl || (typeof ceditorFileUploadUrl !== 'undefined' ? ceditorFileUploadUrl : (typeof asamiyaEditorFileUploadUrl !== 'undefined' ? asamiyaEditorFileUploadUrl : '')),
+            csrfToken: options.csrfToken || (typeof ceditorCsrfToken !== 'undefined' ? ceditorCsrfToken : (typeof asamiyaCsrfToken !== 'undefined' ? asamiyaCsrfToken : '')),
+            fallbackBase64: options.fallbackBase64 !== false,
         };
 
         this.isHTMLMode = false;
@@ -26,21 +32,21 @@ class AsamiyaEditor {
 
     initUI() {
         this.wrapper = document.createElement('div');
-        this.wrapper.className = 'asamiya-editor-wrapper';
+        this.wrapper.className = 'ceditor-wrapper';
 
         this.toolbar = document.createElement('div');
-        this.toolbar.className = 'asamiya-toolbar';
+        this.toolbar.className = 'ceditor-toolbar';
         this.toolbar.innerHTML = this.getToolbarHTML();
 
         this.contentArea = document.createElement('div');
-        this.contentArea.className = 'asamiya-content';
+        this.contentArea.className = 'ceditor-content';
         this.contentArea.contentEditable = true;
         this.contentArea.style.height = this.options.height;
         this.contentArea.setAttribute('data-placeholder', this.options.placeholder);
         this.contentArea.innerHTML = this.initialContent;
 
         this.htmlArea = document.createElement('textarea');
-        this.htmlArea.className = 'asamiya-html-area';
+        this.htmlArea.className = 'ceditor-html-area';
         this.htmlArea.style.height = this.options.height;
         this.htmlArea.spellcheck = false;
 
@@ -55,9 +61,9 @@ class AsamiyaEditor {
 
     getToolbarHTML() {
         return `
-            <div class="asamiya-toolbar-group">
-                <select class="asamiya-select" id="asamiya-fontsize" title="글자 크기">
-                    <option value="">크기</option>
+            <div class="ceditor-toolbar-group">
+                <select class="ceditor-select" data-role="fontsize" title="Font Size">
+                    <option value="">Size</option>
                     <option value="12px">12px</option>
                     <option value="14px">14px</option>
                     <option value="16px">16px</option>
@@ -68,52 +74,52 @@ class AsamiyaEditor {
                     <option value="36px">36px</option>
                 </select>
             </div>
-            <div class="asamiya-toolbar-group">
-                <input type="color" class="asamiya-color-picker" id="asamiya-backcolor" title="배경 색상" value="#ffff00">
-                <input type="color" class="asamiya-color-picker" id="asamiya-forecolor" title="글자 색상" value="#4facfe">
+            <div class="ceditor-toolbar-group">
+                <input type="color" class="ceditor-color-picker" data-role="backcolor" title="Highlight Color" value="#ffff00">
+                <input type="color" class="ceditor-color-picker" data-role="forecolor" title="Text Color" value="#4facfe">
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="undo" title="실행 취소"><i class="fas fa-undo"></i></button>
-                <button type="button" class="asamiya-btn" data-command="redo" title="다시 실행"><i class="fas fa-redo"></i></button>
-                <button type="button" class="asamiya-btn" data-command="removeFormat" title="서식 지우기"><i class="fas fa-eraser"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="undo" title="Undo"><i class="fas fa-undo"></i></button>
+                <button type="button" class="ceditor-btn" data-command="redo" title="Redo"><i class="fas fa-redo"></i></button>
+                <button type="button" class="ceditor-btn" data-command="removeFormat" title="Clear Format"><i class="fas fa-eraser"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="bold" title="굵게"><i class="fas fa-bold"></i></button>
-                <button type="button" class="asamiya-btn" data-command="italic" title="기울임"><i class="fas fa-italic"></i></button>
-                <button type="button" class="asamiya-btn" data-command="underline" title="밑줄"><i class="fas fa-underline"></i></button>
-                <button type="button" class="asamiya-btn" data-command="strikeThrough" title="취소선"><i class="fas fa-strikethrough"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="bold" title="Bold"><i class="fas fa-bold"></i></button>
+                <button type="button" class="ceditor-btn" data-command="italic" title="Italic"><i class="fas fa-italic"></i></button>
+                <button type="button" class="ceditor-btn" data-command="underline" title="Underline"><i class="fas fa-underline"></i></button>
+                <button type="button" class="ceditor-btn" data-command="strikeThrough" title="Strikethrough"><i class="fas fa-strikethrough"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="formatBlock" data-value="H1" title="제목 1"><b>H1</b></button>
-                <button type="button" class="asamiya-btn" data-command="formatBlock" data-value="H2" title="제목 2"><b>H2</b></button>
-                <button type="button" class="asamiya-btn" data-command="formatBlock" data-value="P" title="본문"><b>P</b></button>
-                <button type="button" class="asamiya-btn" data-command="formatBlock" data-value="BLOCKQUOTE" title="인용구"><i class="fas fa-quote-right"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertHorizontalRule" title="구분선 삽입"><i class="fas fa-minus"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="H1" title="Heading 1"><b>H1</b></button>
+                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="H2" title="Heading 2"><b>H2</b></button>
+                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="P" title="Paragraph"><b>P</b></button>
+                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="BLOCKQUOTE" title="Blockquote"><i class="fas fa-quote-right"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertHorizontalRule" title="Divider"><i class="fas fa-minus"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="justifyLeft" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>
-                <button type="button" class="asamiya-btn" data-command="justifyCenter" title="가운데 정렬"><i class="fas fa-align-center"></i></button>
-                <button type="button" class="asamiya-btn" data-command="justifyRight" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="justifyLeft" title="Align Left"><i class="fas fa-align-left"></i></button>
+                <button type="button" class="ceditor-btn" data-command="justifyCenter" title="Align Center"><i class="fas fa-align-center"></i></button>
+                <button type="button" class="ceditor-btn" data-command="justifyRight" title="Align Right"><i class="fas fa-align-right"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="insertUnorderedList" title="기호 목록"><i class="fas fa-list-ul"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertOrderedList" title="번호 목록"><i class="fas fa-list-ol"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="createLink" title="링크 삽입"><i class="fas fa-link"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertImageBase64" title="이미지 삽입"><i class="fas fa-image"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertFile" title="파일 첨부"><i class="fas fa-paperclip"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertYoutube" title="유튜브 삽입"><i class="fab fa-youtube"></i></button>
-                <button type="button" class="asamiya-btn" data-command="insertTable" title="표 삽입"><i class="fas fa-table"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="createLink" title="Insert Link"><i class="fas fa-link"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertImage" title="Insert Image"><i class="fas fa-image"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertFile" title="Attach File"><i class="fas fa-paperclip"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertYoutube" title="Embed YouTube"><i class="fab fa-youtube"></i></button>
+                <button type="button" class="ceditor-btn" data-command="insertTable" title="Insert Table"><i class="fas fa-table"></i></button>
             </div>
-            <div class="asamiya-toolbar-group">
-                <button type="button" class="asamiya-btn" data-command="toggleHTML" title="HTML 편집"><i class="fas fa-code"></i></button>
+            <div class="ceditor-toolbar-group">
+                <button type="button" class="ceditor-btn" data-command="toggleHTML" title="HTML Source"><i class="fas fa-code"></i></button>
             </div>
         `;
     }
 
     bindEvents() {
-        const buttons = this.toolbar.querySelectorAll('.asamiya-btn');
+        const buttons = this.toolbar.querySelectorAll('.ceditor-btn');
 
         buttons.forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -123,19 +129,24 @@ class AsamiyaEditor {
                 let value = btn.getAttribute('data-value') || null;
 
                 if (command === 'createLink') {
-                    value = prompt('링크 URL을 입력하세요:', 'https://');
+                    value = prompt('링크 URL을 입력하세요 (URL):', 'https://');
                     if (!value) return;
+                    const trimmed = value.trim();
+                    if (!/^(https?:\/\/|\/)/i.test(trimmed)) {
+                        alert('http://, https:// 또는 / 로 시작하는 안전한 URL만 입력할 수 있습니다.');
+                        return;
+                    }
 
                     this.contentArea.focus();
                     const selection = window.getSelection();
-                    const selectedText = selection.toString() || value;
-                    const linkHTML = `<a href="${this.escapeHtml(value)}" target="_blank">${this.escapeHtml(selectedText)}</a>`;
+                    const selectedText = selection.toString() || trimmed;
+                    const linkHTML = `<a href="${this.escapeHtml(trimmed)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(selectedText)}</a>`;
                     document.execCommand('insertHTML', false, linkHTML);
                     this.updateToolbarState(buttons);
                     return;
                 }
 
-                if (command === 'insertImageBase64') {
+                if (command === 'insertImage') {
                     this.handleImageUpload();
                     return;
                 }
@@ -168,7 +179,7 @@ class AsamiyaEditor {
             });
         });
 
-        const fontSizeSelect = this.toolbar.querySelector('#asamiya-fontsize');
+        const fontSizeSelect = this.toolbar.querySelector('[data-role="fontsize"]');
         if (fontSizeSelect) {
             fontSizeSelect.addEventListener('change', (e) => {
                 if (this.isHTMLMode) return;
@@ -186,11 +197,11 @@ class AsamiyaEditor {
                     el.style.fontSize = size;
                 });
 
-                e.target.value = "";
+                e.target.value = '';
             });
         }
 
-        const backColorPicker = this.toolbar.querySelector('#asamiya-backcolor');
+        const backColorPicker = this.toolbar.querySelector('[data-role="backcolor"]');
         if (backColorPicker) {
             backColorPicker.addEventListener('input', (e) => {
                 if (this.isHTMLMode) return;
@@ -199,7 +210,7 @@ class AsamiyaEditor {
             });
         }
 
-        const colorPicker = this.toolbar.querySelector('#asamiya-forecolor');
+        const colorPicker = this.toolbar.querySelector('[data-role="forecolor"]');
         if (colorPicker) {
             colorPicker.addEventListener('input', (e) => {
                 if (this.isHTMLMode) return;
@@ -208,7 +219,6 @@ class AsamiyaEditor {
             });
         }
 
-        // Drag and Drop support for images and files
         this.contentArea.addEventListener('dragover', (e) => {
             e.preventDefault();
             this.contentArea.classList.add('drag-over');
@@ -250,8 +260,8 @@ class AsamiyaEditor {
 
     getUploadHeaders() {
         const headers = {};
-        if (typeof asamiyaCsrfToken !== 'undefined' && asamiyaCsrfToken) {
-            headers['X-CSRF-Token'] = asamiyaCsrfToken;
+        if (this.options.csrfToken) {
+            headers['X-CSRF-Token'] = this.options.csrfToken;
         }
         return headers;
     }
@@ -270,12 +280,12 @@ class AsamiyaEditor {
     }
 
     async uploadImageFile(file) {
-        if (typeof asamiyaEditorUploadUrl !== 'undefined' && asamiyaEditorUploadUrl) {
+        if (this.options.imageUploadUrl) {
             const formData = new FormData();
             formData.append('file', file);
 
             try {
-                const response = await fetch(asamiyaEditorUploadUrl, {
+                const response = await fetch(this.options.imageUploadUrl, {
                     method: 'POST',
                     headers: this.getUploadHeaders(),
                     body: formData
@@ -292,12 +302,19 @@ class AsamiyaEditor {
                     return;
                 }
             } catch (error) {
-                console.error('Image upload failed:', error);
+                console.error('CEditor Image upload failed:', error);
                 alert('이미지 업로드 중 서버 통신 오류가 발생했습니다.');
                 return;
             }
+        } else if (this.options.fallbackBase64) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                this.contentArea.focus();
+                document.execCommand('insertImage', false, ev.target.result);
+            };
+            reader.readAsDataURL(file);
         } else {
-            alert('이미지 업로드 엔드포인트(asamiyaEditorUploadUrl)가 설정되지 않았습니다.');
+            alert('이미지 업로드 엔드포인트(imageUploadUrl)가 설정되지 않았습니다.');
         }
     }
 
@@ -314,15 +331,15 @@ class AsamiyaEditor {
     }
 
     async uploadAttachmentFile(file) {
-        if (typeof asamiyaEditorFileUploadUrl === 'undefined' || !asamiyaEditorFileUploadUrl) {
-            alert('파일 업로드 URL이 설정되지 않았습니다.');
+        if (!this.options.fileUploadUrl) {
+            alert('파일 업로드 엔드포인트(fileUploadUrl)가 설정되지 않았습니다.');
             return;
         }
         const formData = new FormData();
         formData.append('file', file);
 
         try {
-            const response = await fetch(asamiyaEditorFileUploadUrl, {
+            const response = await fetch(this.options.fileUploadUrl, {
                 method: 'POST',
                 headers: this.getUploadHeaders(),
                 body: formData
@@ -336,19 +353,19 @@ class AsamiyaEditor {
             if (result.file_uuid) {
                 const sizeText = this.formatBytes(result.size || 0);
                 const cardHtml = `
-                    <div class="asamiya-file-card" contenteditable="false" data-file-uuid="${this.escapeHtml(result.file_uuid)}">
+                    <div class="ceditor-file-card" contenteditable="false" data-file-uuid="${this.escapeHtml(result.file_uuid)}">
                         <div class="file-icon"><i class="fas fa-file-arrow-down"></i></div>
                         <div class="file-info">
                             <span class="file-name">${this.escapeHtml(result.name)}</span>
                             <span class="file-size">${sizeText}</span>
                         </div>
-                        <a href="${this.escapeHtml(result.download_url)}" class="btn-download" target="_blank">다운로드</a>
+                        <a href="${this.escapeHtml(result.download_url)}" class="btn-download" target="_blank" rel="noopener noreferrer">다운로드</a>
                     </div><p><br></p>`;
                 this.contentArea.focus();
                 document.execCommand('insertHTML', false, cardHtml);
             }
         } catch (error) {
-            console.error('File upload failed:', error);
+            console.error('CEditor File upload failed:', error);
             alert('파일 업로드 중 서버 통신 오류가 발생했습니다.');
         }
     }
@@ -392,12 +409,12 @@ class AsamiyaEditor {
         const rowCount = parseInt(rows, 10);
         const colCount = parseInt(cols, 10);
 
-        if (isNaN(rowCount) || isNaN(colCount) || rowCount <= 0 || colCount <= 0) {
-            alert('올바른 숫자를 입력해 주세요.');
+        if (isNaN(rowCount) || isNaN(colCount) || rowCount <= 0 || colCount <= 0 || rowCount > 30 || colCount > 20) {
+            alert('1~30행, 1~20열 범위의 올바른 숫자를 입력해 주세요.');
             return;
         }
 
-        let tableHTML = '<table class="asamiya-table"><tbody>';
+        let tableHTML = '<table class="ceditor-table"><tbody>';
         for (let r = 0; r < rowCount; r++) {
             tableHTML += '<tr>';
             for (let c = 0; c < colCount; c++) {
@@ -419,7 +436,7 @@ class AsamiyaEditor {
         const url = prompt('유튜브 영상 URL을 입력하세요:', 'https://www.youtube.com/watch?v=...');
         if (!url) return;
 
-        const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^&]{11})/);
+        const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([a-zA-Z0-9_-]{11})/);
 
         if (match && match[1]) {
             const videoId = match[1];
@@ -447,4 +464,8 @@ class AsamiyaEditor {
             btn.classList.remove('active');
         }
     }
+}
+
+if (typeof window !== 'undefined') {
+    window.CEditor = CEditor;
 }

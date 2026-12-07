@@ -1,8 +1,8 @@
 {% extends layout_tpl %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="/static/editor/asamiya/asamiya-editor.css">
-<script src="/static/editor/asamiya/asamiya-editor.js"></script>
+<link rel="stylesheet" href="/static/editor/ceditor/ceditor.css">
+<script src="/static/editor/ceditor/ceditor.js"></script>
 <script src="/static/js/editor-draft.js"></script>
 {% endblock %}
 
@@ -49,7 +49,7 @@
         </div>
 
         <textarea id="wr_content" name="wr_content" style="display:none;"></textarea>
-        <div id="asamiya-container-wr_content"></div>
+        <div id="ceditor-container-wr_content"></div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <input type="url" name="wr_link1" class="input" placeholder="{{ t('board.link1_ph') }}">
@@ -64,22 +64,22 @@
 </div>
 
 <script>
-    // Asamiya-Editor endpoints & CSRF
-    var asamiyaEditorUploadUrl = "/api/editor/upload";
-    var asamiyaEditorFileUploadUrl = "/api/editor/file-upload";
-    var asamiyaCsrfToken = "{{ csrf_token }}";
-    var asamiyaEditors = {};
+    // CEditor endpoints & CSRF
+    var ceditorUploadUrl = "/api/editor/upload";
+    var ceditorFileUploadUrl = "/api/editor/file-upload";
+    var ceditorCsrfToken = "{{ csrf_token }}";
+    var ceditors = {};
 
     document.addEventListener("DOMContentLoaded", function() {
-        asamiyaEditors["wr_content"] = new AsamiyaEditor("#asamiya-container-wr_content", {
+        ceditors["wr_content"] = new CEditor("#ceditor-container-wr_content", {
             placeholder: "{{ t('board.editor_placeholder') }}",
             height: "420px"
         });
         if (window.initCRustDraft) {
             window.initCRustDraft({
                 storageKey: "crust_draft_write_{{ board.bo_table }}",
-                getHtml: function() { return asamiyaEditors["wr_content"].getHTML(); },
-                setHtml: function(h) { asamiyaEditors["wr_content"].setHTML(h); },
+                getHtml: function() { return ceditors["wr_content"].getHTML(); },
+                setHtml: function(h) { ceditors["wr_content"].setHTML(h); },
                 foundMsg: "{{ t('draft.found') }}",
                 restoreLabel: "{{ t('draft.restore') }}",
                 discardLabel: "{{ t('draft.discard') }}",
@@ -89,7 +89,7 @@
     });
 
     function handlePostSubmit() {
-        var html = asamiyaEditors["wr_content"].getHTML();
+        var html = ceditors["wr_content"].getHTML();
         if (!html || html === "<p><br></p>" || html === "<br>") {
             alert("{{ t('board.enter_content') }}");
             return false;

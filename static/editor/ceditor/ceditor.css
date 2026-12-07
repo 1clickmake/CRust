@@ -1,9 +1,10 @@
-/* 
- * Asamiya Editor CSS
- * Glassmorphism-based design + Rust Board Smart File Card Extension
+/*
+ * CEditor CSS
+ * Glassmorphism-based design + Smart File Card Extension
+ * https://github.com/1clickmake/CEditor
  */
 
-.asamiya-editor-wrapper {
+.ceditor-wrapper {
     width: 100%;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.04);
@@ -16,8 +17,7 @@
     color: inherit;
 }
 
-/* Toolbar Area / 툴바 영역 */
-.asamiya-toolbar {
+.ceditor-toolbar {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
@@ -26,7 +26,7 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.asamiya-toolbar-group {
+.ceditor-toolbar-group {
     display: flex;
     gap: 2px;
     padding-right: 10px;
@@ -34,11 +34,11 @@
     border-right: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.asamiya-toolbar-group:last-child {
+.ceditor-toolbar-group:last-child {
     border-right: none;
 }
 
-.asamiya-btn {
+.ceditor-btn {
     background: transparent;
     border: 1px solid transparent;
     color: #cbd5e1;
@@ -53,20 +53,19 @@
     font-size: 14px;
 }
 
-.asamiya-btn:hover {
+.ceditor-btn:hover {
     background: rgba(255, 255, 255, 0.12);
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
-.asamiya-btn.active {
+.ceditor-btn.active {
     background: rgba(79, 172, 254, 0.25);
     color: #4facfe;
     border: 1px solid rgba(79, 172, 254, 0.45);
 }
 
-/* Select Box (Font size, etc.) / 셀렉트 박스 */
-.asamiya-select {
+.ceditor-select {
     background: transparent;
     border: 1px solid transparent;
     color: #cbd5e1;
@@ -79,19 +78,18 @@
     transition: all 0.2s ease;
 }
 
-.asamiya-select:hover, .asamiya-select:focus {
+.ceditor-select:hover, .ceditor-select:focus {
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.asamiya-select option {
+.ceditor-select option {
     background: #1a1a2e;
     color: #fff;
 }
 
-/* Color Picker / 컬러 피커 */
-.asamiya-color-picker {
+.ceditor-color-picker {
     background: transparent;
     border: none;
     width: 32px;
@@ -103,12 +101,11 @@
     transition: all 0.2s ease;
 }
 
-.asamiya-color-picker:hover {
+.ceditor-color-picker:hover {
     background: rgba(255, 255, 255, 0.1);
 }
 
-/* Content Editable Area / 본문 편집 영역 */
-.asamiya-content {
+.ceditor-content {
     padding: 20px;
     min-height: 240px;
     outline: none;
@@ -118,40 +115,38 @@
     transition: background-color 0.2s ease;
 }
 
-.asamiya-content.drag-over {
+.ceditor-content.drag-over {
     background: rgba(79, 172, 254, 0.08);
     outline: 2px dashed #4facfe;
     outline-offset: -6px;
 }
 
-.asamiya-content[data-placeholder]:empty:before {
+.ceditor-content[data-placeholder]:empty:before {
     content: attr(data-placeholder);
     color: #94a3b8;
     pointer-events: none;
     display: block;
 }
 
-/* Internal Element Styles / 본문 내부 요소 스타일 */
-.asamiya-content p {
+.ceditor-content p {
     margin: 0 0 1em 0;
 }
 
-.asamiya-content img {
+.ceditor-content img {
     max-width: 100%;
     height: auto;
     border-radius: 8px;
     margin: 10px 0;
 }
 
-.asamiya-content iframe {
+.ceditor-content iframe {
     max-width: 100%;
     border-radius: 8px;
     margin: 10px 0;
     background: #000;
 }
 
-/* HTML Editing Area (Textarea) */
-.asamiya-html-area {
+.ceditor-html-area {
     display: none;
     width: 100%;
     box-sizing: border-box;
@@ -167,16 +162,16 @@
     overflow-y: auto;
 }
 
-.asamiya-content a {
+.ceditor-content a {
     color: #3b82f6;
     text-decoration: none;
 }
 
-.asamiya-content a:hover {
+.ceditor-content a:hover {
     text-decoration: underline;
 }
 
-.asamiya-content blockquote {
+.ceditor-content blockquote {
     border-left: 4px solid #4facfe;
     padding-left: 15px;
     margin-left: 0;
@@ -188,14 +183,14 @@
     border-radius: 0 8px 8px 0;
 }
 
-.asamiya-content hr {
+.ceditor-content hr {
     border: 0;
     height: 1px;
     background: rgba(148, 163, 184, 0.3);
     margin: 20px 0;
 }
 
-.asamiya-content table {
+.ceditor-content table {
     width: 100%;
     border-collapse: collapse;
     margin: 15px 0;
@@ -204,22 +199,22 @@
     overflow: hidden;
 }
 
-.asamiya-content table, .asamiya-content th, .asamiya-content td {
+.ceditor-content table, .ceditor-content th, .ceditor-content td {
     border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
-.asamiya-content th, .asamiya-content td {
+.ceditor-content th, .ceditor-content td {
     padding: 10px;
     text-align: left;
 }
 
-.asamiya-content th {
+.ceditor-content th {
     background: rgba(79, 172, 254, 0.12);
     font-weight: bold;
 }
 
-/* Smart Inline File Attachment Card / 스마트 인라인 첨부파일 위젯 카드 */
-.asamiya-file-card {
+/* Smart Inline File Attachment Card */
+.ceditor-file-card, .asamiya-file-card {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -232,7 +227,7 @@
     user-select: none;
 }
 
-.asamiya-file-card .file-icon {
+.ceditor-file-card, .asamiya-file-card .file-icon {
     font-size: 22px;
     color: #6366f1;
     display: flex;
@@ -244,7 +239,7 @@
     background: rgba(99, 102, 241, 0.14);
 }
 
-.asamiya-file-card .file-info {
+.ceditor-file-card, .asamiya-file-card .file-info {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -252,7 +247,7 @@
     gap: 2px;
 }
 
-.asamiya-file-card .file-name {
+.ceditor-file-card, .asamiya-file-card .file-name {
     font-weight: 600;
     font-size: 14px;
     overflow: hidden;
@@ -260,12 +255,12 @@
     white-space: nowrap;
 }
 
-.asamiya-file-card .file-size {
+.ceditor-file-card, .asamiya-file-card .file-size {
     font-size: 12px;
     opacity: 0.75;
 }
 
-.asamiya-file-card .btn-download {
+.ceditor-file-card, .asamiya-file-card .btn-download {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -279,6 +274,6 @@
     transition: background-color 0.15s ease;
 }
 
-.asamiya-file-card .btn-download:hover {
+.ceditor-file-card, .asamiya-file-card .btn-download:hover {
     background: #4f46e5;
 }

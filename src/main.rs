@@ -167,7 +167,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/admin/ai-builder/plan", post(web::ai_builder::admin_ai_builder_plan))
         .route("/admin/ai-builder/apply", post(web::ai_builder::admin_ai_builder_apply))
         .route("/admin/ai-builder/rollback", post(web::ai_builder::admin_ai_builder_rollback))
-        // API Endpoints (Asamiya-Editor, Secure Download, Votes)
+        // API Endpoints (CEditor, Secure Download, Votes)
         .route("/api/editor/upload", post(api::editor_upload::upload_image))
         .route("/api/editor/file-upload", post(api::editor_upload::upload_file))
         .route("/api/download/{file_uuid}", get(api::download::download_file))

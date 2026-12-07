@@ -9,7 +9,7 @@ use ammonia::{Builder, UrlRelative};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-/// Sanitize Asamiya-Editor HTML safely while preserving formatting, YouTube embeds, and file cards
+/// Sanitize CEditor HTML safely while preserving formatting, YouTube embeds, and file cards
 pub fn sanitize_editor_html(raw_html: &str) -> String {
     let mut tags: HashSet<&str> = HashSet::from([
         "p", "br", "b", "strong", "i", "em", "u", "s", "strike", "del",

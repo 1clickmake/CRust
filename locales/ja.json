@@ -446,7 +446,7 @@
     "pages_del_confirm": "このページを削除しますか？",
     "pages_create_title": "新規ページ作成",
     "pages_edit_title": "ページ編集",
-    "pages_form_sub": "Asamiya Editor でリッチテキスト編集、画像・ファイル添付、HTML編集に対応しています。",
+    "pages_form_sub": "CEditor でリッチテキスト編集、画像・ファイル添付、HTML編集に対応しています。",
     "pages_view_btn": "ページを見る",
     "pages_list_btn": "一覧へ",
     "pages_title_ph": "例: 利用規約、会社概要",

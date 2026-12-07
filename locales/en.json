@@ -446,7 +446,7 @@
     "pages_del_confirm": "Delete this page?",
     "pages_create_title": "Create Page",
     "pages_edit_title": "Edit Page",
-    "pages_form_sub": "Supports rich formatting, image/file uploads, and HTML editing via Asamiya Editor.",
+    "pages_form_sub": "Supports rich formatting, image/file uploads, and HTML editing via CEditor.",
     "pages_view_btn": "View Page",
     "pages_list_btn": "Back to List",
     "pages_title_ph": "e.g. Terms of Service, About Us",

@@ -446,7 +446,7 @@
     "pages_del_confirm": "确定要删除此页面吗？",
     "pages_create_title": "新建页面",
     "pages_edit_title": "编辑页面",
-    "pages_form_sub": "支持使用 Asamiya Editor 进行富文本排版、图片/文件上传及 HTML 编辑。",
+    "pages_form_sub": "支持使用 CEditor 进行富文本排版、图片/文件上传及 HTML 编辑。",
     "pages_view_btn": "查看页面",
     "pages_list_btn": "返回列表",
     "pages_title_ph": "例如：服务条款、关于我们",

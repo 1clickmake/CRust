@@ -446,7 +446,7 @@
     "pages_del_confirm": "정말 이 페이지를 삭제하시겠습니까?",
     "pages_create_title": "새 페이지 작성",
     "pages_edit_title": "페이지 수정",
-    "pages_form_sub": "리치 에디터(Asamiya Editor)를 통해 서식 작성, 이미지/파일 첨부, HTML 편집을 지원합니다.",
+    "pages_form_sub": "리치 에디터(CEditor)를 통해 서식 작성, 이미지/파일 첨부, HTML 편집을 지원합니다.",
     "pages_view_btn": "페이지 보기",
     "pages_list_btn": "목록으로",
     "pages_title_ph": "예: 서비스 이용약관, 회사소개",
