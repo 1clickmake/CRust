@@ -9,9 +9,9 @@
 {% block content %}
 <div class="card">
     <div id="rb-draft-banner" style="display:none; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; margin-bottom:14px; border-radius:8px; border:1px solid var(--primary); background:rgba(99,102,241,0.08); font-size:13px;"></div>
-    <div style="display:flex; justify-content:space-between; align-items:center; margin:0 0 20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 12px; margin:0 0 20px;">
         <h2 style="margin:0;"><i class="fas fa-pen-to-square"></i> {{ board.bo_subject }} - {{ t("board.write_post") }}</h2>
-        <span id="rb-draft-status" style="font-size:12px; color:var(--muted);"></span>
+        <span id="rb-draft-status" style="font-size:12px; color:var(--muted); white-space:nowrap;"></span>
     </div>
     <form action="/board/{{ board.bo_table }}/write" method="post" onsubmit="return handlePostSubmit();" style="display:flex; flex-direction:column; gap:14px;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -40,12 +40,14 @@
             </div>
         </div>
 
-        <div style="display:flex; gap:16px; align-items:center; font-size:13px;">
-            {% if current_user and current_user.mb_level >= 10 %}
-            <label><input type="checkbox" name="is_notice" value="1"> {{ t("board.set_notice") }}</label>
-            {% endif %}
-            <label><input type="checkbox" name="is_secret" value="1"> {{ t("board.set_secret") }}</label>
-            <span style="color:var(--muted);">{{ t("board.editor_hint") }}</span>
+        <div style="display:flex; flex-direction:column; gap:6px; font-size:13px;">
+            <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center;">
+                {% if current_user and current_user.mb_level >= 10 %}
+                <label style="white-space:nowrap; display:inline-flex; align-items:center; gap:5px;"><input type="checkbox" name="is_notice" value="1"> {{ t("board.set_notice") }}</label>
+                {% endif %}
+                <label style="white-space:nowrap; display:inline-flex; align-items:center; gap:5px;"><input type="checkbox" name="is_secret" value="1"> {{ t("board.set_secret") }}</label>
+            </div>
+            <span style="color:var(--muted); font-size:12.5px; line-height:1.45;">{{ t("board.editor_hint") }}</span>
         </div>
 
         <textarea id="wr_content" name="wr_content" style="display:none;"></textarea>

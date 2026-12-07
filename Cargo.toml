@@ -1,6 +1,6 @@
 [package]
 name = "rust_board"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2021"
 description = "Rust 기반 그누보드형 모던 웹 프레임워크 (CEditor & 동적 테마/레벨/포인트 지원)"
 
