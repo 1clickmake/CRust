@@ -5,6 +5,72 @@
 {% endblock %}
 
 {% block content %}
+{% set lang = current_lang | default('ko') %}
+{% if lang == 'en' %}
+  {% set t_days = 'Download period' %}
+  {% set t_day_unit = 'days' %}
+  {% set t_free = 'FREE ($0)' %}
+  {% set t_expired = 'Download period expired — repurchase required.' %}
+  {% set t_purchased_until = 'Purchased · Available until' %}
+  {% set t_dl = 'Download File' %}
+  {% set t_my = 'My Purchases' %}
+  {% set t_buy_free = 'Get Free ($0)' %}
+  {% set t_buy = 'Buy Now' %}
+  {% set t_demo = 'Live Demo' %}
+  {% set t_list = 'Back to List' %}
+  {% set t_desc = 'Details' %}
+  {% set t_redl = 'You have already downloaded this file. Download again?' %}
+  {% set t_prep = 'Preparing checkout...' %}
+  {% set t_err = 'Failed to open checkout.' %}
+{% elif lang == 'ja' %}
+  {% set t_days = 'ダウンロード期間' %}
+  {% set t_day_unit = '日' %}
+  {% set t_free = '無料 ($0)' %}
+  {% set t_expired = 'ダウンロード期間が終了しました（再購入が必要です）。' %}
+  {% set t_purchased_until = '購入済み · ダウンロード可能 (~' %}
+  {% set t_dl = 'ダウンロード' %}
+  {% set t_my = '購入履歴' %}
+  {% set t_buy_free = '無料で入手 ($0)' %}
+  {% set t_buy = '購入する' %}
+  {% set t_demo = 'プレビュー' %}
+  {% set t_list = '一覧へ' %}
+  {% set t_desc = '詳細紹介' %}
+  {% set t_redl = 'すでにダウンロード済みのファイルです。再ダウンロードしますか？' %}
+  {% set t_prep = '決済準備中...' %}
+  {% set t_err = '決済画面を開けませんでした。' %}
+{% elif lang == 'zh' %}
+  {% set t_days = '下载期限' %}
+  {% set t_day_unit = '天' %}
+  {% set t_free = '免费 ($0)' %}
+  {% set t_expired = '下载期限已过，需重新购买。' %}
+  {% set t_purchased_until = '已购买 · 可下载至' %}
+  {% set t_dl = '下载文件' %}
+  {% set t_my = '我的购买' %}
+  {% set t_buy_free = '免费获取 ($0)' %}
+  {% set t_buy = '立即购买' %}
+  {% set t_demo = '在线预览' %}
+  {% set t_list = '返回列表' %}
+  {% set t_desc = '详细介绍' %}
+  {% set t_redl = '您已下载过此文件，确定重新下载吗？' %}
+  {% set t_prep = '正在打开支付...' %}
+  {% set t_err = '无法打开支付窗口。' %}
+{% else %}
+  {% set t_days = '다운로드 기간' %}
+  {% set t_day_unit = '일' %}
+  {% set t_free = '무료 ($0)' %}
+  {% set t_expired = '다운로드 가능 기간이 만료되었습니다. 새로 구매해 주세요.' %}
+  {% set t_purchased_until = '구매 완료 · 다운로드 가능 (~' %}
+  {% set t_dl = '파일 다운로드' %}
+  {% set t_my = '내 구매함' %}
+  {% set t_buy_free = '무료 구매하기 (0원)' %}
+  {% set t_buy = '구매하기' %}
+  {% set t_demo = '미리보기' %}
+  {% set t_list = '목록으로' %}
+  {% set t_desc = '상세 소개' %}
+  {% set t_redl = '이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?' %}
+  {% set t_prep = '결제창 준비 중...' %}
+  {% set t_err = '결제창을 여는데 실패했습니다.' %}
+{% endif %}
 <div class="card" style="margin-bottom:18px;">
     <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:center;">
         <div style="flex:1 1 280px; max-width:440px;">
@@ -19,12 +85,12 @@
                 <span style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:rgba(99,102,241,0.14); color:var(--primary);">{{ item.target_app }}</span>
                 <span style="font-size:12.5px; color:var(--muted);"><i class="fas fa-download"></i> {{ item.download_count }}</span>
                 <span style="font-size:12.5px; color:var(--muted);"><i class="far fa-eye"></i> {{ item.view_count }}</span>
-                <span style="font-size:12px; color:var(--muted);">· 다운로드 기간 {{ item.download_days }}일</span>
+                <span style="font-size:12px; color:var(--muted);">· {{ t_days }} {{ item.download_days }}{{ t_day_unit }}</span>
             </div>
             <h1 style="margin:0; font-size:26px;">{{ item.title }}</h1>
             <div style="font-size:22px; font-weight:800;">
                 {% if item.price_cents == 0 %}
-                <span style="color:#10b981;">무료 ($0)</span>
+                <span style="color:#10b981;">{{ t_free }}</span>
                 {% else %}
                 <span style="color:#38bdf8;">${{ item.price_cents / 100 }} USD</span>
                 {% endif %}
@@ -32,38 +98,38 @@
 
             {% if expired_before %}
             <div style="padding:10px 12px; border-radius:10px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#f59e0b; font-size:13px; font-weight:600;">
-                ⏰ 다운로드 가능 기간이 만료되었습니다. 새로 구매해 주세요.
+                ⏰ {{ t_expired }}
             </div>
             {% elif purchased and expires_at %}
             <div style="font-size:12.5px; color:#10b981; font-weight:600;">
-                ✅ 구매 완료 · 다운로드 가능 (~ {{ expires_at }})
+                ✅ {{ t_purchased_until }} {{ expires_at }})
             </div>
             {% endif %}
 
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
                 {% if purchased %}
                 <a href="/citem/download/{{ item.id }}" class="btn btn-primary" download onclick="return citemCheckRedownload({{ 'true' if already_downloaded else 'false' }});">
-                    <i class="fas fa-download"></i> 파일 다운로드
+                    <i class="fas fa-download"></i> {{ t_dl }}
                 </a>
-                <a href="/mypage/citem" class="btn"><i class="fas fa-box-open"></i> 내 구매함</a>
+                <a href="/mypage/citem" class="btn"><i class="fas fa-box-open"></i> {{ t_my }}</a>
                 {% else %}
                 {% if item.price_cents == 0 %}
                 <form action="/citem/{{ item.slug }}/order" method="post" style="margin:0;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button type="submit" class="btn btn-primary">
-                        <i class="fas fa-cart-plus"></i> 무료 구매하기 (0원)
+                        <i class="fas fa-cart-plus"></i> {{ t_buy_free }}
                     </button>
                 </form>
                 {% else %}
                 <button type="button" class="btn btn-primary" onclick="citemPolarModalCheckout(this)">
-                    <i class="fas fa-credit-card"></i> 구매하기 (${{ item.price_cents / 100 }})
+                    <i class="fas fa-credit-card"></i> {{ t_buy }} (${{ item.price_cents / 100 }})
                 </button>
                 {% endif %}
                 {% endif %}
                 {% if item.demo_url %}
-                <a href="{{ item.demo_url }}" target="_blank" rel="noopener" class="btn"><i class="fas fa-play"></i> 미리보기</a>
+                <a href="{{ item.demo_url }}" target="_blank" rel="noopener" class="btn"><i class="fas fa-play"></i> {{ t_demo }}</a>
                 {% endif %}
-                <a href="/citem" class="btn">목록으로</a>
+                <a href="/citem" class="btn">{{ t_list }}</a>
             </div>
             <div id="citemCheckoutMsg" style="display:none; font-size:13px; color:#f87171; margin-top:4px;"></div>
         </div>
@@ -71,26 +137,31 @@
 </div>
 
 <div class="card">
-    <h3 style="margin:0 0 14px;">📄 상세 소개</h3>
+    <h3 style="margin:0 0 14px;">📄 {{ t_desc }}</h3>
     <div class="ceditor-content" style="padding:0; min-height:60px;">
         {{ item.description_html | safe }}
     </div>
 </div>
 
+<div id="citemI18n" style="display:none;" data-redl="{{ t_redl }}" data-prep="{{ t_prep }}" data-err="{{ t_err }}"></div>
 <script>
 function citemCheckRedownload(already) {
     if (already) {
-        return confirm("이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?");
+        var el = document.getElementById("citemI18n");
+        return confirm((el && el.dataset.redl) || "Download again?");
     }
     return true;
 }
 
 async function citemPolarModalCheckout(btn) {
+    var i18nEl = document.getElementById("citemI18n");
+    var prepTxt = (i18nEl && i18nEl.dataset.prep) || "Preparing checkout...";
+    var errTxt = (i18nEl && i18nEl.dataset.err) || "Checkout error";
     var msgEl = document.getElementById("citemCheckoutMsg");
     if (msgEl) { msgEl.style.display = "none"; msgEl.textContent = ""; }
     var origHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 결제창 준비 중...';
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + prepTxt;
     try {
         var res = await fetch("/api/citem/{{ item.slug }}/checkout", {
             method: "POST",
@@ -102,7 +173,7 @@ async function citemPolarModalCheckout(btn) {
             return;
         }
         if (!res.ok || !data.success) {
-            throw new Error(data.error || "결제창을 여는데 실패했습니다.");
+            throw new Error(data.error || errTxt);
         }
         if (data.redirect_url) {
             window.location.href = data.redirect_url;

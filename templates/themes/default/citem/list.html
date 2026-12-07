@@ -1,26 +1,73 @@
 {% extends layout_tpl %}
 
 {% block content %}
+{% set lang = current_lang | default('ko') %}
+{% if lang == 'en' %}
+  {% set t_title = 'CItem Market' %}
+  {% set t_sub = 'Browse and download official themes, templates, and digital content for CRust & CBoard.' %}
+  {% set t_all = 'All' %}
+  {% set t_my = 'My Purchases' %}
+  {% set t_sort = 'Sort:' %}
+  {% set t_latest = 'Latest' %}
+  {% set t_downloads = 'Downloads' %}
+  {% set t_views = 'Most Viewed' %}
+  {% set t_view_btn = 'View Details' %}
+  {% set t_empty = 'No items available yet.' %}
+{% elif lang == 'ja' %}
+  {% set t_title = 'CItem マーケット' %}
+  {% set t_sub = 'CRust・CBoard公式テーマ、テンプレート、デジタルコンテンツをご覧いただけます。' %}
+  {% set t_all = 'すべて' %}
+  {% set t_my = '購入履歴' %}
+  {% set t_sort = '並び替え:' %}
+  {% set t_latest = '新着順' %}
+  {% set t_downloads = 'ダウンロード順' %}
+  {% set t_views = '閲覧数順' %}
+  {% set t_view_btn = '詳細を見る' %}
+  {% set t_empty = '登録された商品はまだありません。' %}
+{% elif lang == 'zh' %}
+  {% set t_title = 'CItem 市场' %}
+  {% set t_sub = '浏览并下载 CRust 与 CBoard 官方主题、模板和数字内容。' %}
+  {% set t_all = '全部' %}
+  {% set t_my = '我的购买' %}
+  {% set t_sort = '排序:' %}
+  {% set t_latest = '最新发布' %}
+  {% set t_downloads = '下载最多' %}
+  {% set t_views = '浏览最多' %}
+  {% set t_view_btn = '查看详情' %}
+  {% set t_empty = '暂无上架商品。' %}
+{% else %}
+  {% set t_title = 'CItem 마켓' %}
+  {% set t_sub = 'CRust & CBoard용 공식 테마, 템플릿, 디지털 컨텐츠를 둘러보고 바로 받아가세요.' %}
+  {% set t_all = '전체' %}
+  {% set t_my = '내 구매함' %}
+  {% set t_sort = '정렬:' %}
+  {% set t_latest = '최근등록순' %}
+  {% set t_downloads = '다운로드순' %}
+  {% set t_views = '가장많이본순' %}
+  {% set t_view_btn = '자세히 보기' %}
+  {% set t_empty = '등록된 상품이 아직 없습니다.' %}
+{% endif %}
+
 <div class="card" style="margin-bottom:18px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div>
-            <h1 style="margin:0 0 6px; font-size:24px;"><i class="fas fa-bag-shopping"></i> CItem 마켓</h1>
-            <p style="margin:0; color:var(--muted); font-size:14px;">CRust &amp; CBoard용 공식 테마, 템플릿, 디지털 컨텐츠를 둘러보고 바로 받아가세요.</p>
+            <h1 style="margin:0 0 6px; font-size:24px;"><i class="fas fa-bag-shopping"></i> {{ t_title }}</h1>
+            <p style="margin:0; color:var(--muted); font-size:14px;">{{ t_sub }}</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <a href="/citem?sort={{ sort_by }}" class="btn {% if active_target == 'all' %}btn-primary{% endif %}">전체</a>
+            <a href="/citem?sort={{ sort_by }}" class="btn {% if active_target == 'all' %}btn-primary{% endif %}">{{ t_all }}</a>
             <a href="/citem?target=CRust&sort={{ sort_by }}" class="btn {% if active_target == 'CRust' %}btn-primary{% endif %}">CRust</a>
             <a href="/citem?target=CBoard&sort={{ sort_by }}" class="btn {% if active_target == 'CBoard' %}btn-primary{% endif %}">CBoard</a>
             {% if current_user %}
-            <a href="/mypage/citem" class="btn" style="border-color:var(--primary); color:var(--primary);"><i class="fas fa-box-open"></i> 내 구매함</a>
+            <a href="/mypage/citem" class="btn" style="border-color:var(--primary); color:var(--primary);"><i class="fas fa-box-open"></i> {{ t_my }}</a>
             {% endif %}
         </div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:12.5px;">
-        <span style="color:var(--muted); font-weight:700; margin-right:4px;">정렬:</span>
-        <a href="/citem?target={{ active_target }}&sort=latest" class="btn {% if sort_by == 'latest' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="fas fa-clock"></i> 최근등록순</a>
-        <a href="/citem?target={{ active_target }}&sort=downloads" class="btn {% if sort_by == 'downloads' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="fas fa-download"></i> 다운로드순</a>
-        <a href="/citem?target={{ active_target }}&sort=views" class="btn {% if sort_by == 'views' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="far fa-eye"></i> 가장많이본순</a>
+        <span style="color:var(--muted); font-weight:700; margin-right:4px;">{{ t_sort }}</span>
+        <a href="/citem?target={{ active_target }}&sort=latest" class="btn {% if sort_by == 'latest' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="fas fa-clock"></i> {{ t_latest }}</a>
+        <a href="/citem?target={{ active_target }}&sort=downloads" class="btn {% if sort_by == 'downloads' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="fas fa-download"></i> {{ t_downloads }}</a>
+        <a href="/citem?target={{ active_target }}&sort=views" class="btn {% if sort_by == 'views' %}btn-primary{% endif %}" style="padding:4px 11px; font-size:12.5px;"><i class="far fa-eye"></i> {{ t_views }}</a>
     </div>
 </div>
 
@@ -51,13 +98,13 @@
                     <span><i class="fas fa-download"></i> {{ it.download_count }}</span>
                     <span><i class="far fa-eye"></i> {{ it.view_count }}</span>
                 </div>
-                <a href="/citem/{{ it.slug }}" class="btn btn-primary" style="padding:5px 12px; font-size:12.5px;">자세히 보기</a>
+                <a href="/citem/{{ it.slug }}" class="btn btn-primary" style="padding:5px 12px; font-size:12.5px;">{{ t_view_btn }}</a>
             </div>
         </div>
     </div>
     {% else %}
     <div class="card" style="grid-column:1/-1; text-align:center; padding:48px 20px; color:var(--muted);">
-        등록된 상품이 아직 없습니다.
+        {{ t_empty }}
     </div>
     {% endfor %}
 </div>

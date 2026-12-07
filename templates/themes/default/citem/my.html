@@ -1,12 +1,75 @@
 {% extends layout_tpl %}
 
 {% block content %}
+{% set lang = current_lang | default('ko') %}
+{% if lang == 'en' %}
+  {% set t_title = 'My Purchased Items' %}
+  {% set t_sub = 'Download your free or purchased items within the valid download period.' %}
+  {% set t_market = 'Go to Market' %}
+  {% set t_exp = 'Expired' %}
+  {% set t_avail = 'Available' %}
+  {% set t_exp_lbl = 'Expires:' %}
+  {% set t_unlim = 'Unlimited' %}
+  {% set t_dl_cnt = 'Downloads:' %}
+  {% set t_rebuy = 'Repurchase' %}
+  {% set t_dl = 'Download' %}
+  {% set t_detail = 'Details' %}
+  {% set t_empty = 'No purchased items yet.' %}
+  {% set t_browse = 'Browse CItem Market' %}
+  {% set t_redl = 'You have already downloaded this file. Download again?' %}
+{% elif lang == 'ja' %}
+  {% set t_title = '購入したアイテム' %}
+  {% set t_sub = '無料取得および購入済みの商品を有効期間内にダウンロードできます。' %}
+  {% set t_market = 'マーケットへ' %}
+  {% set t_exp = '期限切れ' %}
+  {% set t_avail = 'ダウンロード可能' %}
+  {% set t_exp_lbl = '有効期限:' %}
+  {% set t_unlim = '無制限' %}
+  {% set t_dl_cnt = '回数:' %}
+  {% set t_rebuy = '再購入する' %}
+  {% set t_dl = 'ダウンロード' %}
+  {% set t_detail = '詳細' %}
+  {% set t_empty = '購入した商品はまだありません。' %}
+  {% set t_browse = 'CItem マーケットを見る' %}
+  {% set t_redl = 'すでにダウンロード済みのファイルです。再ダウンロードしますか？' %}
+{% elif lang == 'zh' %}
+  {% set t_title = '我购买的商品' %}
+  {% set t_sub = '可在有效期内下载已领取或已付款的商品。' %}
+  {% set t_market = '前往市场' %}
+  {% set t_exp = '已过期' %}
+  {% set t_avail = '可下载' %}
+  {% set t_exp_lbl = '到期时间:' %}
+  {% set t_unlim = '无限制' %}
+  {% set t_dl_cnt = '下载次数:' %}
+  {% set t_rebuy = '重新购买' %}
+  {% set t_dl = '下载' %}
+  {% set t_detail = '详情' %}
+  {% set t_empty = '暂无已购买的商品。' %}
+  {% set t_browse = '浏览 CItem 市场' %}
+  {% set t_redl = '您已下载过此文件，确定重新下载吗？' %}
+{% else %}
+  {% set t_title = '내가 구매한 템플릿 · 컨텐츠' %}
+  {% set t_sub = '무료 수령 및 결제 완료된 상품을 다운로드 기간 내에 받으실 수 있습니다.' %}
+  {% set t_market = '마켓으로 가기' %}
+  {% set t_exp = '기간 만료' %}
+  {% set t_avail = '다운로드 가능' %}
+  {% set t_exp_lbl = '만료일:' %}
+  {% set t_unlim = '제한 없음' %}
+  {% set t_dl_cnt = '받은 횟수:' %}
+  {% set t_rebuy = '새로 구매하기' %}
+  {% set t_dl = '다운로드' %}
+  {% set t_detail = '상세' %}
+  {% set t_empty = '아직 구매하거나 받은 상품이 없습니다.' %}
+  {% set t_browse = 'CItem 마켓 둘러보기' %}
+  {% set t_redl = '이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?' %}
+{% endif %}
+
 <div class="card" style="margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <div>
-        <h2 style="margin:0;"><i class="fas fa-box-open"></i> 내가 구매한 템플릿 · 컨텐츠</h2>
-        <p style="margin:4px 0 0; color:var(--muted); font-size:13.5px;">무료 수령 및 결제 완료된 상품을 다운로드 기간 내에 받으실 수 있습니다.</p>
+        <h2 style="margin:0;"><i class="fas fa-box-open"></i> {{ t_title }}</h2>
+        <p style="margin:4px 0 0; color:var(--muted); font-size:13.5px;">{{ t_sub }}</p>
     </div>
-    <a href="/citem" class="btn btn-primary"><i class="fas fa-bag-shopping"></i> 마켓으로 가기</a>
+    <a href="/citem" class="btn btn-primary"><i class="fas fa-bag-shopping"></i> {{ t_market }}</a>
 </div>
 
 <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:16px;">
@@ -15,37 +78,39 @@
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <span style="font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; background:rgba(99,102,241,0.14); color:var(--primary);">{{ it.target_app }}</span>
             {% if it.is_expired == 1 %}
-            <span style="font-size:12px; color:#f59e0b; font-weight:700;">⏰ 기간 만료</span>
+            <span style="font-size:12px; color:#f59e0b; font-weight:700;">⏰ {{ t_exp }}</span>
             {% else %}
-            <span style="font-size:12px; color:#10b981; font-weight:700;">✅ 다운로드 가능</span>
+            <span style="font-size:12px; color:#10b981; font-weight:700;">✅ {{ t_avail }}</span>
             {% endif %}
         </div>
         <h3 style="margin:0; font-size:16.5px;">{{ it.title }}</h3>
         <div style="font-size:12px; color:var(--muted);">
-            만료일: {{ it.expires_at if it.expires_at else '제한 없음' }} · 받은 횟수: {{ it.order_dl_count }}회
+            {{ t_exp_lbl }} {{ it.expires_at if it.expires_at else t_unlim }} · {{ t_dl_cnt }} {{ it.order_dl_count }}
         </div>
         <div style="margin-top:auto; display:flex; gap:8px; padding-top:8px;">
             {% if it.is_expired == 1 %}
-            <a href="/citem/{{ it.slug }}" class="btn btn-primary" style="flex:1; justify-content:center;"><i class="fas fa-rotate-right"></i> 새로 구매하기</a>
+            <a href="/citem/{{ it.slug }}" class="btn btn-primary" style="flex:1; justify-content:center;"><i class="fas fa-rotate-right"></i> {{ t_rebuy }}</a>
             {% else %}
             <a href="/citem/download/{{ it.id }}" class="btn btn-primary" style="flex:1; justify-content:center;" download onclick="return citemMyRedownload({{ 'true' if it.order_dl_count > 0 else 'false' }});">
-                <i class="fas fa-download"></i> 다운로드
+                <i class="fas fa-download"></i> {{ t_dl }}
             </a>
             {% endif %}
-            <a href="/citem/{{ it.slug }}" class="btn">상세</a>
+            <a href="/citem/{{ it.slug }}" class="btn">{{ t_detail }}</a>
         </div>
     </div>
     {% else %}
     <div class="card" style="grid-column:1/-1; text-align:center; padding:48px 20px; color:var(--muted);">
-        아직 구매하거나 받은 상품이 없습니다. <a href="/citem">CItem 마켓 둘러보기</a>
+        {{ t_empty }} <a href="/citem">{{ t_browse }}</a>
     </div>
     {% endfor %}
 </div>
 
+<div id="citemMyI18n" style="display:none;" data-redl="{{ t_redl }}"></div>
 <script>
 function citemMyRedownload(already) {
     if (already) {
-        return confirm("이미 다운로드 한 파일입니다. 다시 다운로드하시겠습니까?");
+        var el = document.getElementById("citemMyI18n");
+        return confirm((el && el.dataset.redl) || "Download again?");
     }
     return true;
 }
