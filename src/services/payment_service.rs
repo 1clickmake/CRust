@@ -233,10 +233,18 @@ pub async fn create_polar_checkout(
 
     let mut body = json!({
         "products": [product_id],
-        "amount": amount_cents,
         "success_url": success_url,
         "metadata": metadata
     });
+    if amount_cents > 0 {
+        body["prices"] = json!({
+            product_id: [{
+                "amount_type": "fixed",
+                "price_amount": amount_cents,
+                "price_currency": "usd"
+            }]
+        });
+    }
     if !embed_origin.trim().is_empty() {
         body["embed_origin"] = json!(embed_origin.trim());
     }
