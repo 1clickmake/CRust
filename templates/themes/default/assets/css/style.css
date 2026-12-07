@@ -384,3 +384,8 @@ table.board-table th { color: var(--muted); font-weight: 600; background: var(--
     border-top: 1px solid var(--border);
     margin-top: 40px;
 }
+
+@media (max-width: 768px) {
+    .container { padding: 0 8px !important; }
+    .card { padding: 14px 12px !important; border-radius: 12px; }
+}
