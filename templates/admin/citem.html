@@ -30,18 +30,18 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {% if edit_item %}<input type="hidden" name="id" value="{{ edit_item.id }}">{% endif %}
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px;">
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">상품명 *</label>
-                <input type="text" name="title" class="input" required value="{{ edit_item.title if edit_item else '' }}" placeholder="예: Pastel Kinetic CRust Theme">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">상품명 *</label>
+                <input type="text" name="title" class="input" style="width:100%; box-sizing:border-box;" required value="{{ edit_item.title if edit_item else '' }}" placeholder="예: Pastel Kinetic CRust Theme">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">슬러그 (영문 URL, 비우면 자동)</label>
-                <input type="text" name="slug" class="input" value="{{ edit_item.slug if edit_item else '' }}" placeholder="pastel-kinetic-theme">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">슬러그 (영문 URL, 비우면 자동)</label>
+                <input type="text" name="slug" class="input" style="width:100%; box-sizing:border-box;" value="{{ edit_item.slug if edit_item else '' }}" placeholder="pastel-kinetic-theme">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">대상 앱</label>
-                <select name="target_app" class="input">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">대상 앱</label>
+                <select name="target_app" class="input" style="width:100%; box-sizing:border-box;">
                     {% set ta = edit_item.target_app if edit_item else 'CRust' %}
                     <option value="CRust" {% if ta == 'CRust' %}selected{% endif %}>CRust</option>
                     <option value="CBoard" {% if ta == 'CBoard' %}selected{% endif %}>CBoard</option>
@@ -49,27 +49,24 @@
                 </select>
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">가격 (USD, 0이면 무료)</label>
-                <input type="number" step="0.01" min="0" name="price_usd" class="input" value="{% if edit_item %}{{ edit_item.price_cents / 100 }}{% else %}0{% endif %}">
-            </div>
-        </div>
-
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-            <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">Polar Product ID (유료 시 필수)</label>
-                <input type="text" name="polar_product_id" class="input" value="{{ edit_item.polar_product_id if edit_item else '' }}" placeholder="Polar 대시보드 상품 UUID">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">가격 (USD, 0이면 무료)</label>
+                <input type="number" step="0.01" min="0" name="price_usd" class="input" style="width:100%; box-sizing:border-box;" value="{% if edit_item %}{{ edit_item.price_cents / 100 }}{% else %}0{% endif %}">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">미리보기(데모) URL</label>
-                <input type="url" name="demo_url" class="input" value="{{ edit_item.demo_url if edit_item else '' }}" placeholder="https://...">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">Polar Product ID (유료 시 필수)</label>
+                <input type="text" name="polar_product_id" class="input" style="width:100%; box-sizing:border-box;" value="{{ edit_item.polar_product_id if edit_item else '' }}" placeholder="Polar 대시보드 상품 UUID">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">썸네일 이미지 (png/jpg/webp)</label>
-                <input type="file" name="thumbnail" accept="image/*" class="input">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">미리보기(데모) URL</label>
+                <input type="url" name="demo_url" class="input" style="width:100%; box-sizing:border-box;" value="{{ edit_item.demo_url if edit_item else '' }}" placeholder="https://...">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">배포 파일 (ZIP 등, 구매자 전용)</label>
-                <input type="file" name="package_file" class="input">
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">썸네일 이미지 (png/jpg/webp)</label>
+                <input type="file" name="thumbnail" accept="image/*" class="input" style="width:100%; box-sizing:border-box;">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">배포 파일 (ZIP 등, 구매자 전용)</label>
+                <input type="file" name="package_file" class="input" style="width:100%; box-sizing:border-box;">
             </div>
         </div>
 
