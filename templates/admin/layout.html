@@ -307,6 +307,7 @@
         </button>
         <div class="nav-group-items">
             <a href="/admin/plugins" class="nav"><i class="fas fa-store"></i> {{ t("admin.nav_plugins_market") }}</a>
+            {% if citem_enabled %}<a href="/admin/citem" class="nav"><i class="fas fa-bag-shopping"></i> CItem 마켓 관리</a>{% endif %}
         </div>
     </div>
 

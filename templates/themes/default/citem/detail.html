@@ -1,0 +1,60 @@
+{% extends layout_tpl %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/editor/ceditor/ceditor.css?v=1.1.0">
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:18px;">
+    <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:center;">
+        <div style="flex:1 1 280px; max-width:440px;">
+            {% if item.thumbnail_url %}
+            <img src="{{ item.thumbnail_url }}" alt="{{ item.title }}" style="width:100%; border-radius:14px; border:1px solid var(--border); display:block;">
+            {% else %}
+            <div style="aspect-ratio:16/10; border-radius:14px; background:rgba(99,102,241,0.1); display:flex; align-items:center; justify-content:center; font-size:48px; color:var(--muted);"><i class="fas fa-layer-group"></i></div>
+            {% endif %}
+        </div>
+        <div style="flex:1 1 300px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; gap:8px; align-items:center;">
+                <span style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:rgba(99,102,241,0.14); color:var(--primary);">{{ item.target_app }}</span>
+                <span style="font-size:12.5px; color:var(--muted);"><i class="fas fa-download"></i> {{ item.download_count }}</span>
+            </div>
+            <h1 style="margin:0; font-size:26px;">{{ item.title }}</h1>
+            <div style="font-size:22px; font-weight:800;">
+                {% if item.price_cents == 0 %}
+                <span style="color:#10b981;">무료 ($0)</span>
+                {% else %}
+                <span style="color:#38bdf8;">${{ item.price_cents / 100 }} USD</span>
+                {% endif %}
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+                {% if purchased %}
+                <a href="/citem/download/{{ item.id }}" class="btn btn-primary" download><i class="fas fa-download"></i> 파일 다운로드</a>
+                <a href="/mypage/citem" class="btn"><i class="fas fa-box-open"></i> 내 구매함</a>
+                {% else %}
+                <form action="/citem/{{ item.slug }}/order" method="post" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-primary">
+                        {% if item.price_cents == 0 %}
+                        <i class="fas fa-cart-plus"></i> 무료 구매하기 (0원)
+                        {% else %}
+                        <i class="fas fa-credit-card"></i> Polar로 결제하기 (${{ item.price_cents / 100 }})
+                        {% endif %}
+                    </button>
+                </form>
+                {% endif %}
+                {% if item.demo_url %}
+                <a href="{{ item.demo_url }}" target="_blank" rel="noopener" class="btn"><i class="fas fa-play"></i> 미리보기</a>
+                {% endif %}
+                <a href="/citem" class="btn">목록으로</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h3 style="margin:0 0 14px;">📄 상세 소개</h3>
+    <div class="ceditor-content" style="padding:0; min-height:60px;">
+        {{ item.description_html | safe }}
+    </div>
+</div>
+{% endblock %}

@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod ai_builder;
 pub mod board;
+pub mod citem;
 pub mod home;
 pub mod member;
 pub mod memo;
@@ -83,6 +84,7 @@ pub async fn build_base_context(
         nav_boards => nav_boards,
         unread_noti => unread_noti,
         sidebar_plugins => sidebar_plugins,
+        citem_enabled => crate::services::citem_service::is_citem_enabled(&state.db).await,
     };
 
     Ok((theme, val))

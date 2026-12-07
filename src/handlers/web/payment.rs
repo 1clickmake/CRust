@@ -275,6 +275,13 @@ pub async fn api_polar_webhook(
             product_key,
         )
         .await;
+        let _ = crate::services::citem_service::mark_citem_order_paid(
+            &state.db,
+            checkout_id,
+            buyer_email,
+            amount_cents,
+        )
+        .await;
     }
 
     (StatusCode::OK, "OK")

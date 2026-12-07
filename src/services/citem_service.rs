@@ -1,0 +1,310 @@
+use crate::error::AppError;
+use serde::{Deserialize, Serialize};
+use sqlx::{FromRow, SqlitePool};
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct CItemProduct {
+    pub id: i64,
+    pub slug: String,
+    pub title: String,
+    pub target_app: String,
+    pub price_cents: i64,
+    pub polar_product_id: String,
+    pub demo_url: String,
+    pub thumbnail_url: String,
+    pub file_path: String,
+    pub file_name: String,
+    pub description_html: String,
+    pub download_count: i64,
+    pub is_active: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+pub struct CItemOrderView {
+    pub id: i64,
+    pub member_id: i64,
+    pub item_id: i64,
+    pub item_title: String,
+    pub item_slug: String,
+    pub buyer_name: String,
+    pub buyer_email: String,
+    pub amount_cents: i64,
+    pub payment_provider: String,
+    pub provider_order_id: String,
+    pub status: String,
+    pub created_at: String,
+}
+
+pub async fn is_citem_enabled(pool: &SqlitePool) -> bool {
+    let row: Option<(i64,)> = sqlx::query_as(
+        "SELECT enabled FROM installed_plugins WHERE id = 'citem' LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None);
+    matches!(row, Some((1,)))
+}
+
+pub async fn list_active_items(
+    pool: &SqlitePool,
+    target_filter: Option<&str>,
+) -> Result<Vec<CItemProduct>, AppError> {
+    let target = target_filter.unwrap_or("").trim();
+    if !target.is_empty() && target != "all" {
+        Ok(sqlx::query_as::<_, CItemProduct>(
+            "SELECT * FROM plugin_citem_items WHERE is_active = 1 AND target_app = ? ORDER BY id DESC",
+        )
+        .bind(target)
+        .fetch_all(pool)
+        .await?)
+    } else {
+        Ok(sqlx::query_as::<_, CItemProduct>(
+            "SELECT * FROM plugin_citem_items WHERE is_active = 1 ORDER BY id DESC",
+        )
+        .fetch_all(pool)
+        .await?)
+    }
+}
+
+pub async fn list_all_items(pool: &SqlitePool) -> Result<Vec<CItemProduct>, AppError> {
+    Ok(sqlx::query_as::<_, CItemProduct>(
+        "SELECT * FROM plugin_citem_items ORDER BY id DESC",
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn get_item_by_slug(
+    pool: &SqlitePool,
+    slug: &str,
+) -> Result<Option<CItemProduct>, AppError> {
+    Ok(sqlx::query_as::<_, CItemProduct>(
+        "SELECT * FROM plugin_citem_items WHERE slug = ? LIMIT 1",
+    )
+    .bind(slug)
+    .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn get_item_by_id(
+    pool: &SqlitePool,
+    id: i64,
+) -> Result<Option<CItemProduct>, AppError> {
+    Ok(sqlx::query_as::<_, CItemProduct>(
+        "SELECT * FROM plugin_citem_items WHERE id = ? LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn save_item(
+    pool: &SqlitePool,
+    id: Option<i64>,
+    slug: &str,
+    title: &str,
+    target_app: &str,
+    price_cents: i64,
+    polar_product_id: &str,
+    demo_url: &str,
+    thumbnail_url: &str,
+    file_path: &str,
+    file_name: &str,
+    description_html: &str,
+    is_active: i64,
+) -> Result<i64, AppError> {
+    if let Some(item_id) = id.filter(|&x| x > 0) {
+        sqlx::query(
+            "UPDATE plugin_citem_items
+             SET slug = ?, title = ?, target_app = ?, price_cents = ?, polar_product_id = ?,
+                 demo_url = ?,
+                 thumbnail_url = CASE WHEN ? != '' THEN ? ELSE thumbnail_url END,
+                 file_path = CASE WHEN ? != '' THEN ? ELSE file_path END,
+                 file_name = CASE WHEN ? != '' THEN ? ELSE file_name END,
+                 description_html = ?, is_active = ?
+             WHERE id = ?",
+        )
+        .bind(slug)
+        .bind(title)
+        .bind(target_app)
+        .bind(price_cents)
+        .bind(polar_product_id)
+        .bind(demo_url)
+        .bind(thumbnail_url)
+        .bind(thumbnail_url)
+        .bind(file_path)
+        .bind(file_path)
+        .bind(file_name)
+        .bind(file_name)
+        .bind(description_html)
+        .bind(is_active)
+        .bind(item_id)
+        .execute(pool)
+        .await?;
+        Ok(item_id)
+    } else {
+        let res = sqlx::query(
+            "INSERT INTO plugin_citem_items
+             (slug, title, target_app, price_cents, polar_product_id, demo_url, thumbnail_url, file_path, file_name, description_html, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(slug)
+        .bind(title)
+        .bind(target_app)
+        .bind(price_cents)
+        .bind(polar_product_id)
+        .bind(demo_url)
+        .bind(thumbnail_url)
+        .bind(file_path)
+        .bind(file_name)
+        .bind(description_html)
+        .bind(is_active)
+        .execute(pool)
+        .await?;
+        Ok(res.last_insert_rowid())
+    }
+}
+
+pub async fn delete_item(pool: &SqlitePool, id: i64) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM plugin_citem_items WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn has_purchased(pool: &SqlitePool, member_id: i64, item_id: i64) -> bool {
+    if member_id <= 0 {
+        return false;
+    }
+    let row: Option<(i64,)> = sqlx::query_as(
+        "SELECT id FROM plugin_citem_orders WHERE member_id = ? AND item_id = ? AND status = 'paid' LIMIT 1",
+    )
+    .bind(member_id)
+    .bind(item_id)
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None);
+    row.is_some()
+}
+
+pub async fn create_free_order(
+    pool: &SqlitePool,
+    member_id: i64,
+    item_id: i64,
+    buyer_email: &str,
+) -> Result<(), AppError> {
+    if has_purchased(pool, member_id, item_id).await {
+        return Ok(());
+    }
+    let order_id = format!("free_{}_{}", member_id, item_id);
+    sqlx::query(
+        "INSERT INTO plugin_citem_orders
+         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status)
+         VALUES (?, ?, 0, 'free', ?, ?, 'paid')",
+    )
+    .bind(member_id)
+    .bind(item_id)
+    .bind(order_id)
+    .bind(buyer_email)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn create_pending_polar_order(
+    pool: &SqlitePool,
+    member_id: i64,
+    item_id: i64,
+    checkout_id: &str,
+    buyer_email: &str,
+    amount_cents: i64,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "INSERT INTO plugin_citem_orders
+         (member_id, item_id, amount_cents, payment_provider, provider_order_id, buyer_email, status)
+         VALUES (?, ?, ?, 'polar', ?, ?, 'pending')",
+    )
+    .bind(member_id)
+    .bind(item_id)
+    .bind(amount_cents)
+    .bind(checkout_id)
+    .bind(buyer_email)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn mark_citem_order_paid(
+    pool: &SqlitePool,
+    checkout_id: &str,
+    buyer_email: &str,
+    amount_cents: i64,
+) -> Result<(), AppError> {
+    if checkout_id.is_empty() {
+        return Ok(());
+    }
+    let _ = sqlx::query(
+        "UPDATE plugin_citem_orders
+         SET status = 'paid',
+             buyer_email = CASE WHEN ? != '' THEN ? ELSE buyer_email END,
+             amount_cents = CASE WHEN ? > 0 THEN ? ELSE amount_cents END
+         WHERE provider_order_id = ?",
+    )
+    .bind(buyer_email)
+    .bind(buyer_email)
+    .bind(amount_cents)
+    .bind(amount_cents)
+    .bind(checkout_id)
+    .execute(pool)
+    .await;
+    Ok(())
+}
+
+pub async fn list_member_purchased_items(
+    pool: &SqlitePool,
+    member_id: i64,
+) -> Result<Vec<CItemProduct>, AppError> {
+    Ok(sqlx::query_as::<_, CItemProduct>(
+        "SELECT i.* FROM plugin_citem_items i
+         INNER JOIN plugin_citem_orders o ON o.item_id = i.id
+         WHERE o.member_id = ? AND o.status = 'paid'
+         GROUP BY i.id
+         ORDER BY MAX(o.id) DESC",
+    )
+    .bind(member_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn list_recent_orders(
+    pool: &SqlitePool,
+    limit: i64,
+) -> Result<Vec<CItemOrderView>, AppError> {
+    Ok(sqlx::query_as::<_, CItemOrderView>(
+        "SELECT o.id, o.member_id, o.item_id,
+                COALESCE(i.title, '(삭제된 상품)') AS item_title,
+                COALESCE(i.slug, '') AS item_slug,
+                COALESCE(m.mb_nick, m.mb_id, 'guest') AS buyer_name,
+                o.buyer_email, o.amount_cents, o.payment_provider,
+                o.provider_order_id, o.status, o.created_at
+         FROM plugin_citem_orders o
+         LEFT JOIN plugin_citem_items i ON i.id = o.item_id
+         LEFT JOIN members m ON m.id = o.member_id
+         ORDER BY o.id DESC
+         LIMIT ?",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn increment_download(pool: &SqlitePool, item_id: i64) -> Result<(), AppError> {
+    sqlx::query("UPDATE plugin_citem_items SET download_count = download_count + 1 WHERE id = ?")
+        .bind(item_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

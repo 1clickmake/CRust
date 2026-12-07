@@ -1,0 +1,433 @@
+use axum::{
+    body::Body,
+    extract::{Multipart, Path, Query, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Redirect, Response},
+    Form,
+};
+use axum_extra::extract::cookie::CookieJar;
+use minijinja::context;
+use serde::Deserialize;
+use serde_json::json;
+use tokio::fs;
+use uuid::Uuid;
+
+use crate::error::AppError;
+use crate::handlers::web::build_base_context;
+use crate::middlewares::auth::{ensure_csrf_cookie, AuthContext};
+use crate::services::{board_service, citem_service, payment_service};
+use crate::state::AppState;
+
+#[derive(Debug, Deserialize)]
+pub struct CItemListQuery {
+    pub target: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CItemOrderForm {
+    pub csrf_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AdminCItemQuery {
+    pub edit_id: Option<i64>,
+    pub saved: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AdminDeleteForm {
+    pub csrf_token: Option<String>,
+}
+
+fn infer_origin(headers: &HeaderMap, state: &AppState) -> String {
+    let proto = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("http");
+    let host = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get("host"))
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| format!("{}:{}", state.config.server.host, state.config.server.port));
+    format!("{}://{}", proto, host)
+}
+
+fn sanitize_slug(raw: &str, fallback: &str) -> String {
+    let cleaned: String = raw
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else if c.is_whitespace() {
+                '-'
+            } else {
+                '\0'
+            }
+        })
+        .filter(|&c| c != '\0')
+        .collect();
+    let trimmed = cleaned.trim_matches('-').to_string();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed
+    }
+}
+
+pub async fn citem_list_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Query(q): Query<CItemListQuery>,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem Market is not enabled.".into()));
+    }
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+    let target = q.target.as_deref().unwrap_or("all");
+    let items = citem_service::list_active_items(&state.db, Some(target)).await?;
+
+    let tpl = crate::services::theme_service::resolve_template(&theme, "citem/list.html");
+    let html = state.render_template(
+        &tpl,
+        context! {
+            items => items,
+            active_target => target,
+            page_title => "CItem Market",
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn citem_detail_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Path(slug): Path<String>,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem Market is not enabled.".into()));
+    }
+    let item = citem_service::get_item_by_slug(&state.db, &slug)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
+
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+    let is_admin = auth.member.as_ref().map(|m| m.mb_level >= 10).unwrap_or(false);
+    let purchased = if let Some(m) = &auth.member {
+        is_admin || citem_service::has_purchased(&state.db, m.id, item.id).await
+    } else {
+        false
+    };
+
+    let tpl = crate::services::theme_service::resolve_template(&theme, "citem/detail.html");
+    let html = state.render_template(
+        &tpl,
+        context! {
+            item => item,
+            purchased => purchased,
+            page_title => item.title,
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn citem_order_submit(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Form(form): Form<CItemOrderForm>,
+) -> Result<Response, AppError> {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem Market is not enabled.".into()));
+    }
+    let Some(member) = auth.member.as_ref() else {
+        return Ok(Redirect::to(&format!("/member/login?next=/citem/{}", slug)).into_response());
+    };
+    auth.verify_csrf(form.csrf_token.as_deref())?;
+
+    let item = citem_service::get_item_by_slug(&state.db, &slug)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
+
+    if citem_service::has_purchased(&state.db, member.id, item.id).await {
+        return Ok(Redirect::to("/mypage/citem").into_response());
+    }
+
+    if item.price_cents <= 0 {
+        citem_service::create_free_order(&state.db, member.id, item.id, &member.mb_email).await?;
+        return Ok(Redirect::to("/mypage/citem?ordered=1").into_response());
+    }
+
+    let cfg = payment_service::load_config(&state.db).await;
+    if !cfg.polar_enabled || cfg.polar_access_token.is_empty() {
+        return Err(AppError::BadRequest("Polar payment is not configured by admin.".into()));
+    }
+    if item.polar_product_id.trim().is_empty() {
+        return Err(AppError::BadRequest("Polar Product ID is missing for this item.".into()));
+    }
+
+    let origin = infer_origin(&headers, &state);
+    let success_url = format!("{}/citem/{}?paid=1", origin, item.slug);
+    let meta = json!({
+        "product_key": format!("citem:{}", item.id),
+        "citem_id": item.id,
+        "member_id": member.id,
+        "mb_id": member.mb_id,
+    });
+
+    let (checkout_id, checkout_url) = payment_service::create_polar_checkout(
+        &cfg,
+        item.polar_product_id.trim(),
+        item.price_cents,
+        &member.mb_email,
+        &success_url,
+        &origin,
+        meta,
+    )
+    .await?;
+
+    citem_service::create_pending_polar_order(
+        &state.db,
+        member.id,
+        item.id,
+        &checkout_id,
+        &member.mb_email,
+        item.price_cents,
+    )
+    .await?;
+
+    Ok(Redirect::to(&checkout_url).into_response())
+}
+
+pub async fn citem_my_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem Market is not enabled.".into()));
+    }
+    let member = auth.require_member()?;
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+    let items = citem_service::list_member_purchased_items(&state.db, member.id).await?;
+
+    let tpl = crate::services::theme_service::resolve_template(&theme, "citem/my.html");
+    let html = state.render_template(
+        &tpl,
+        context! {
+            items => items,
+            page_title => "My Purchased Items",
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn citem_download(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Path(item_id): Path<i64>,
+) -> Result<Response, AppError> {
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem Market is not enabled.".into()));
+    }
+    let member = auth.require_member()?;
+    let item = citem_service::get_item_by_id(&state.db, item_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
+
+    let is_admin = member.mb_level >= 10;
+    if !is_admin && !citem_service::has_purchased(&state.db, member.id, item.id).await {
+        return Err(AppError::Forbidden("Purchase required to download this item.".into()));
+    }
+
+    if item.file_path.is_empty() {
+        return Err(AppError::NotFound("No downloadable file attached.".into()));
+    }
+
+    let bytes = fs::read(&item.file_path)
+        .await
+        .map_err(|_| AppError::NotFound("File missing on server.".into()))?;
+    let _ = citem_service::increment_download(&state.db, item.id).await;
+
+    let dl_name = if item.file_name.is_empty() {
+        format!("{}.zip", item.slug)
+    } else {
+        item.file_name.replace(['"', '\r', '\n'], "")
+    };
+
+    Ok(Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{}\"", dl_name),
+        )
+        .body(Body::from(bytes))
+        .unwrap())
+}
+
+pub async fn admin_citem_page(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Query(q): Query<AdminCItemQuery>,
+    jar: CookieJar,
+) -> Result<impl IntoResponse, AppError> {
+    let _admin = auth.require_admin()?;
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem plugin is not enabled. Enable it in /admin/plugins.".into()));
+    }
+    let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
+    let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
+    let items = citem_service::list_all_items(&state.db).await?;
+    let orders = citem_service::list_recent_orders(&state.db, 100).await?;
+    let edit_item = if let Some(eid) = q.edit_id {
+        citem_service::get_item_by_id(&state.db, eid).await?
+    } else {
+        None
+    };
+
+    let html = state.render_template(
+        "admin/citem.html",
+        context! {
+            items => items,
+            orders => orders,
+            edit_item => edit_item,
+            saved => q.saved.as_deref().unwrap_or("") == "1",
+            ..base
+        },
+    )?;
+    Ok((jar, Html(html)))
+}
+
+pub async fn admin_citem_save(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    mut multipart: Multipart,
+) -> Result<Redirect, AppError> {
+    let _admin = auth.require_admin()?;
+    if !citem_service::is_citem_enabled(&state.db).await {
+        return Err(AppError::NotFound("CItem plugin is not enabled.".into()));
+    }
+
+    let mut csrf_token = String::new();
+    let mut id_val: Option<i64> = None;
+    let mut title = String::new();
+    let mut slug = String::new();
+    let mut target_app = "CRust".to_string();
+    let mut price_usd: f64 = 0.0;
+    let mut polar_product_id = String::new();
+    let mut demo_url = String::new();
+    let mut description_html = String::new();
+    let mut is_active: i64 = 1;
+    let mut thumb_url = String::new();
+    let mut saved_file_path = String::new();
+    let mut saved_file_name = String::new();
+
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| AppError::BadRequest(e.to_string()))?
+    {
+        let name = field.name().unwrap_or("").to_string();
+        match name.as_str() {
+            "csrf_token" => csrf_token = field.text().await.unwrap_or_default(),
+            "id" => id_val = field.text().await.unwrap_or_default().trim().parse::<i64>().ok(),
+            "title" => title = field.text().await.unwrap_or_default().trim().to_string(),
+            "slug" => slug = field.text().await.unwrap_or_default(),
+            "target_app" => target_app = field.text().await.unwrap_or_else(|_| "CRust".to_string()),
+            "price_usd" => price_usd = field.text().await.unwrap_or_default().trim().parse::<f64>().unwrap_or(0.0),
+            "polar_product_id" => polar_product_id = field.text().await.unwrap_or_default().trim().to_string(),
+            "demo_url" => demo_url = field.text().await.unwrap_or_default().trim().to_string(),
+            "description_html" => description_html = field.text().await.unwrap_or_default(),
+            "is_active" => is_active = if field.text().await.unwrap_or_default() == "1" { 1 } else { 0 },
+            "thumbnail" => {
+                let fname = field.file_name().unwrap_or("").to_string();
+                let data = field.bytes().await.unwrap_or_default();
+                if !fname.is_empty() && !data.is_empty() {
+                    let ext = std::path::Path::new(&fname)
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("png")
+                        .to_lowercase();
+                    if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif") {
+                        fs::create_dir_all("static/uploads/citem").await?;
+                        let out_name = format!("{}.{}", Uuid::new_v4(), ext);
+                        fs::write(format!("static/uploads/citem/{}", out_name), &data).await?;
+                        thumb_url = format!("/static/uploads/citem/{}", out_name);
+                    }
+                }
+            }
+            "package_file" => {
+                let fname = field.file_name().unwrap_or("").to_string();
+                let data = field.bytes().await.unwrap_or_default();
+                if !fname.is_empty() && !data.is_empty() {
+                    let safe_fname = std::path::Path::new(&fname)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("package.zip")
+                        .to_string();
+                    fs::create_dir_all("uploads/citem_files").await?;
+                    let path = format!("uploads/citem_files/{}_{}", Uuid::new_v4(), safe_fname);
+                    fs::write(&path, &data).await?;
+                    saved_file_path = path;
+                    saved_file_name = safe_fname;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    auth.verify_csrf(Some(&csrf_token))?;
+    if title.is_empty() {
+        return Err(AppError::BadRequest("Title is required.".into()));
+    }
+
+    let final_slug = sanitize_slug(
+        if slug.trim().is_empty() { &title } else { &slug },
+        &format!("item-{}", Uuid::new_v4().simple()),
+    );
+    let clean_desc = board_service::sanitize_editor_html(&description_html);
+    let price_cents = (price_usd.max(0.0) * 100.0).round() as i64;
+
+    citem_service::save_item(
+        &state.db,
+        id_val,
+        &final_slug,
+        &title,
+        target_app.trim(),
+        price_cents,
+        &polar_product_id,
+        &demo_url,
+        &thumb_url,
+        &saved_file_path,
+        &saved_file_name,
+        &clean_desc,
+        is_active,
+    )
+    .await?;
+
+    Ok(Redirect::to("/admin/citem?saved=1"))
+}
+
+pub async fn admin_citem_delete(
+    State(state): State<AppState>,
+    auth: AuthContext,
+    Path(id): Path<i64>,
+    Form(form): Form<AdminDeleteForm>,
+) -> Result<Redirect, AppError> {
+    let _admin = auth.require_admin()?;
+    auth.verify_csrf(form.csrf_token.as_deref())?;
+    citem_service::delete_item(&state.db, id).await?;
+    Ok(Redirect::to("/admin/citem"))
+}

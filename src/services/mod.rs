@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod auth_service;
 pub mod board_service;
+pub mod citem_service;
 pub mod file_service;
 pub mod image_processor;
 pub mod level_service;

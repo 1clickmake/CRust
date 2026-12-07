@@ -1,0 +1,189 @@
+{% extends "admin/layout.html" %}
+{% block title %}CItem 마켓 관리 - {{ site_title }}{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/editor/ceditor/ceditor.css?v=1.1.0">
+<script src="/static/editor/ceditor/ceditor.js?v=1.1.0"></script>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:18px;">
+    <div>
+        <h2 style="margin:0;"><i class="fas fa-bag-shopping"></i> CItem 마켓 · 결제 관리</h2>
+        <p style="margin:4px 0 0; font-size:13px; color:var(--muted);">무료(0원) 및 Polar 유료 디지털 상품·템플릿 등록과 실시간 결제 내역을 관리합니다.</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <a href="/citem" target="_blank" class="btn"><i class="fas fa-external-link-alt"></i> 마켓 보기</a>
+        <a href="/admin/payment" class="btn"><i class="fas fa-credit-card"></i> Polar 설정</a>
+    </div>
+</div>
+
+{% if saved %}
+<div style="padding:12px 16px; border-radius:10px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.4); color:#10b981; margin-bottom:16px; font-weight:600;">
+    ✅ 상품이 저장되었습니다!
+</div>
+{% endif %}
+
+<!-- 상품 등록 / 수정 폼 -->
+<div class="card" style="margin-bottom:22px;">
+    <h3 style="margin:0 0 14px;">{% if edit_item %}✏️ 상품 수정: {{ edit_item.title }}{% else %}➕ 새 상품 / 템플릿 등록{% endif %}</h3>
+    <form action="/admin/citem/save" method="post" enctype="multipart/form-data" onsubmit="return submitCItemForm();" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if edit_item %}<input type="hidden" name="id" value="{{ edit_item.id }}">{% endif %}
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">상품명 *</label>
+                <input type="text" name="title" class="input" required value="{{ edit_item.title if edit_item else '' }}" placeholder="예: Pastel Kinetic CRust Theme">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">슬러그 (영문 URL, 비우면 자동)</label>
+                <input type="text" name="slug" class="input" value="{{ edit_item.slug if edit_item else '' }}" placeholder="pastel-kinetic-theme">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">대상 앱</label>
+                <select name="target_app" class="input">
+                    {% set ta = edit_item.target_app if edit_item else 'CRust' %}
+                    <option value="CRust" {% if ta == 'CRust' %}selected{% endif %}>CRust</option>
+                    <option value="CBoard" {% if ta == 'CBoard' %}selected{% endif %}>CBoard</option>
+                    <option value="General" {% if ta == 'General' %}selected{% endif %}>General / Content</option>
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">가격 (USD, 0이면 무료)</label>
+                <input type="number" step="0.01" min="0" name="price_usd" class="input" value="{% if edit_item %}{{ edit_item.price_cents / 100 }}{% else %}0{% endif %}">
+            </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">Polar Product ID (유료 시 필수)</label>
+                <input type="text" name="polar_product_id" class="input" value="{{ edit_item.polar_product_id if edit_item else '' }}" placeholder="Polar 대시보드 상품 UUID">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">미리보기(데모) URL</label>
+                <input type="url" name="demo_url" class="input" value="{{ edit_item.demo_url if edit_item else '' }}" placeholder="https://...">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">썸네일 이미지 (png/jpg/webp)</label>
+                <input type="file" name="thumbnail" accept="image/*" class="input">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:4px;">배포 파일 (ZIP 등, 구매자 전용)</label>
+                <input type="file" name="package_file" class="input">
+            </div>
+        </div>
+
+        <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px;">
+            <input type="checkbox" name="is_active" value="1" {% if not edit_item or edit_item.is_active == 1 %}checked{% endif %}> 마켓에 공개
+        </label>
+
+        <textarea id="citem_desc" name="description_html" style="display:none;">{{ edit_item.description_html if edit_item else '' }}</textarea>
+        <div id="ceditor-citem-desc"></div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+            {% if edit_item %}<a href="/admin/citem" class="btn">취소</a>{% endif %}
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 저장하기</button>
+        </div>
+    </form>
+</div>
+
+<!-- 실시간 주문 · Polar 결제 내역 -->
+<div class="card" style="margin-bottom:22px;">
+    <h3 style="margin:0 0 12px;"><i class="fas fa-receipt"></i> 실시간 주문 · Polar 결제 내역</h3>
+    <div style="overflow-x:auto;">
+        <table class="table" style="width:100%; font-size:13px;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>상품</th>
+                    <th>구매자</th>
+                    <th>수단</th>
+                    <th>금액</th>
+                    <th>상태</th>
+                    <th>주문/체크아웃 ID</th>
+                    <th>일시</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in orders %}
+                <tr>
+                    <td>#{{ o.id }}</td>
+                    <td><strong>{{ o.item_title }}</strong></td>
+                    <td>{{ o.buyer_name }} <span style="color:var(--muted); font-size:12px;">({{ o.buyer_email }})</span></td>
+                    <td>{{ o.payment_provider }}</td>
+                    <td>{% if o.amount_cents == 0 %}Free{% else %}${{ o.amount_cents / 100 }}{% endif %}</td>
+                    <td>
+                        {% if o.status == 'paid' %}
+                        <span style="padding:2px 8px; border-radius:999px; background:rgba(16,185,129,0.16); color:#10b981; font-weight:700;">paid</span>
+                        {% else %}
+                        <span style="padding:2px 8px; border-radius:999px; background:rgba(245,158,11,0.16); color:#f59e0b; font-weight:700;">{{ o.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-family:monospace; font-size:11.5px;">{{ o.provider_order_id }}</td>
+                    <td style="font-size:12px; color:var(--muted);">{{ o.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">아직 주문 내역이 없습니다.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 등록 상품 목록 -->
+<div class="card">
+    <h3 style="margin:0 0 12px;"><i class="fas fa-boxes-stacked"></i> 등록된 상품 목록 ({{ items | length }})</h3>
+    <div style="overflow-x:auto;">
+        <table class="table" style="width:100%; font-size:13px;">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>상품명</th>
+                    <th>대상</th>
+                    <th>가격</th>
+                    <th>다운로드</th>
+                    <th>상태</th>
+                    <th>관리</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                <tr>
+                    <td>#{{ it.id }}</td>
+                    <td><a href="/citem/{{ it.slug }}" target="_blank"><strong>{{ it.title }}</strong></a></td>
+                    <td>{{ it.target_app }}</td>
+                    <td>{% if it.price_cents == 0 %}무료 ($0){% else %}${{ it.price_cents / 100 }}{% endif %}</td>
+                    <td>{{ it.download_count }}</td>
+                    <td>{% if it.is_active == 1 %}공개{% else %}숨김{% endif %}</td>
+                    <td style="display:flex; gap:6px;">
+                        <a href="/admin/citem?edit_id={{ it.id }}" class="btn" style="padding:3px 9px; font-size:12px;">수정</a>
+                        <form action="/admin/citem/{{ it.id }}/delete" method="post" style="margin:0;" onsubmit="return confirm('삭제하시겠습니까?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-danger" style="padding:3px 9px; font-size:12px;">삭제</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:20px;">등록된 상품이 없습니다.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+var ceditorUploadUrl = "/api/editor/upload";
+var ceditorCsrfToken = "{{ csrf_token }}";
+var citemEditor = new CEditor("#ceditor-citem-desc", {
+    placeholder: "상품 상세 설명, 설치 방법 등을 입력하세요...",
+    height: "240px",
+    imageUploadUrl: ceditorUploadUrl,
+    csrfToken: ceditorCsrfToken
+});
+citemEditor.setHTML(document.getElementById("citem_desc").value || "");
+function submitCItemForm() {
+    document.getElementById("citem_desc").value = citemEditor.getHTML();
+    return true;
+}
+</script>
+{% endblock %}
