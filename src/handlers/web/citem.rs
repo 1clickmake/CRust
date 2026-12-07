@@ -191,7 +191,7 @@ async fn create_citem_polar_checkout_url(
     state: &AppState,
     headers: &HeaderMap,
     member: &crate::models::member::Member,
-    item: &crate::models::citem::CItemProduct,
+    item: &citem_service::CItemProduct,
 ) -> Result<String, AppError> {
     let cfg = payment_service::load_config(&state.db).await;
     if !cfg.polar_enabled || cfg.polar_access_token.is_empty() {
