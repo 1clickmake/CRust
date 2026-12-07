@@ -1,7 +1,6 @@
 /**
- * CEditor (Pure Vanilla JS)
- * Zero-dependency, ultra-lightweight WYSIWYG rich text editor with Glassmorphism UI,
- * Drag & Drop image/file upload, Smart File Card, YouTube embed, Table, and HTML mode.
+ * CEditor v1.1.0 (Pure Vanilla JS)
+ * Minimal Single-Row Responsive Toolbar + Floating Popovers + Glassmorphism UI
  * https://github.com/1clickmake/CEditor
  */
 
@@ -61,82 +60,126 @@ class CEditor {
 
     getToolbarHTML() {
         return `
-            <div class="ceditor-toolbar-group">
-                <select class="ceditor-select" data-role="fontsize" title="Font Size">
-                    <option value="">Size</option>
-                    <option value="12px">12px</option>
-                    <option value="14px">14px</option>
-                    <option value="16px">16px</option>
-                    <option value="18px">18px</option>
-                    <option value="20px">20px</option>
-                    <option value="24px">24px</option>
-                    <option value="30px">30px</option>
-                    <option value="36px">36px</option>
-                </select>
+            <div class="ceditor-toolbar-main">
+                <div class="ceditor-toolbar-group">
+                    <select class="ceditor-select" data-role="blockformat" title="Text Style">
+                        <option value="P">Paragraph</option>
+                        <option value="H1">Heading 1</option>
+                        <option value="H2">Heading 2</option>
+                        <option value="BLOCKQUOTE">Quote</option>
+                    </select>
+                </div>
+
+                <div class="ceditor-toolbar-group">
+                    <button type="button" class="ceditor-btn" data-command="bold" title="Bold"><i class="fas fa-bold"></i></button>
+                    <button type="button" class="ceditor-btn" data-command="italic" title="Italic"><i class="fas fa-italic"></i></button>
+                    <button type="button" class="ceditor-btn ceditor-btn-text" data-popover-toggle="style" title="Text Style &amp; Color"><b>A</b><i class="fas fa-caret-down" style="font-size:10px;margin-left:3px;"></i></button>
+                </div>
+
+                <div class="ceditor-toolbar-group">
+                    <button type="button" class="ceditor-btn" data-command="insertImage" title="Insert Image"><i class="fas fa-image"></i></button>
+                    ${this.options.fileUploadUrl ? '<button type="button" class="ceditor-btn" data-command="insertFile" title="Attach File"><i class="fas fa-paperclip"></i></button>' : ''}
+                    <button type="button" class="ceditor-btn" data-command="createLink" title="Insert Link"><i class="fas fa-link"></i></button>
+                </div>
+
+                <div class="ceditor-toolbar-spacer"></div>
+
+                <div class="ceditor-toolbar-group ceditor-group-more">
+                    <button type="button" class="ceditor-btn ceditor-more-btn" data-popover-toggle="more" title="More Tools"><i class="fas fa-ellipsis-h"></i></button>
+                </div>
             </div>
-            <div class="ceditor-toolbar-group">
-                <input type="color" class="ceditor-color-picker" data-role="backcolor" title="Highlight Color" value="#ffff00">
-                <input type="color" class="ceditor-color-picker" data-role="forecolor" title="Text Color" value="#4facfe">
+
+            <div class="ceditor-popover ceditor-popover-style" data-popover="style">
+                <div class="ceditor-pop-row">
+                    <select class="ceditor-select ceditor-pop-select" data-role="fontsize" title="Font Size">
+                        <option value="">Size</option>
+                        <option value="12px">12px</option>
+                        <option value="14px">14px</option>
+                        <option value="16px">16px</option>
+                        <option value="18px">18px</option>
+                        <option value="20px">20px</option>
+                        <option value="24px">24px</option>
+                        <option value="30px">30px</option>
+                        <option value="36px">36px</option>
+                    </select>
+                    <label class="ceditor-color-wrap" title="Text Color">
+                        <span>A</span>
+                        <input type="color" class="ceditor-color-picker" data-role="forecolor" value="#4facfe">
+                    </label>
+                    <label class="ceditor-color-wrap" title="Highlight Color">
+                        <span style="background:#fde047;color:#0f172a;padding:0 3px;border-radius:3px;">H</span>
+                        <input type="color" class="ceditor-color-picker" data-role="backcolor" value="#ffff00">
+                    </label>
+                </div>
+                <div class="ceditor-pop-row">
+                    <button type="button" class="ceditor-btn" data-command="underline" title="Underline"><i class="fas fa-underline"></i></button>
+                    <button type="button" class="ceditor-btn" data-command="strikeThrough" title="Strikethrough"><i class="fas fa-strikethrough"></i></button>
+                    <button type="button" class="ceditor-btn" data-command="removeFormat" title="Clear Format"><i class="fas fa-eraser"></i></button>
+                </div>
             </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="undo" title="Undo"><i class="fas fa-undo"></i></button>
-                <button type="button" class="ceditor-btn" data-command="redo" title="Redo"><i class="fas fa-redo"></i></button>
-                <button type="button" class="ceditor-btn" data-command="removeFormat" title="Clear Format"><i class="fas fa-eraser"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="bold" title="Bold"><i class="fas fa-bold"></i></button>
-                <button type="button" class="ceditor-btn" data-command="italic" title="Italic"><i class="fas fa-italic"></i></button>
-                <button type="button" class="ceditor-btn" data-command="underline" title="Underline"><i class="fas fa-underline"></i></button>
-                <button type="button" class="ceditor-btn" data-command="strikeThrough" title="Strikethrough"><i class="fas fa-strikethrough"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="H1" title="Heading 1"><b>H1</b></button>
-                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="H2" title="Heading 2"><b>H2</b></button>
-                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="P" title="Paragraph"><b>P</b></button>
-                <button type="button" class="ceditor-btn" data-command="formatBlock" data-value="BLOCKQUOTE" title="Blockquote"><i class="fas fa-quote-right"></i></button>
-                <button type="button" class="ceditor-btn" data-command="insertHorizontalRule" title="Divider"><i class="fas fa-minus"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="justifyLeft" title="Align Left"><i class="fas fa-align-left"></i></button>
-                <button type="button" class="ceditor-btn" data-command="justifyCenter" title="Align Center"><i class="fas fa-align-center"></i></button>
-                <button type="button" class="ceditor-btn" data-command="justifyRight" title="Align Right"><i class="fas fa-align-right"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i></button>
-                <button type="button" class="ceditor-btn" data-command="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="createLink" title="Insert Link"><i class="fas fa-link"></i></button>
-                <button type="button" class="ceditor-btn" data-command="insertImage" title="Insert Image"><i class="fas fa-image"></i></button>
-                ${this.options.fileUploadUrl ? '<button type="button" class="ceditor-btn" data-command="insertFile" title="Attach File"><i class="fas fa-paperclip"></i></button>' : ''}
-                <button type="button" class="ceditor-btn" data-command="insertYoutube" title="Embed YouTube"><i class="fab fa-youtube"></i></button>
-                <button type="button" class="ceditor-btn" data-command="insertTable" title="Insert Table"><i class="fas fa-table"></i></button>
-            </div>
-            <div class="ceditor-toolbar-group">
-                <button type="button" class="ceditor-btn" data-command="toggleHTML" title="HTML Source"><i class="fas fa-code"></i></button>
+
+            <div class="ceditor-popover ceditor-popover-more" data-popover="more">
+                <div class="ceditor-pop-grid">
+                    <button type="button" class="ceditor-pop-item" data-command="justifyLeft" title="Align Left"><i class="fas fa-align-left"></i><span>Left</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="justifyCenter" title="Align Center"><i class="fas fa-align-center"></i><span>Center</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="justifyRight" title="Align Right"><i class="fas fa-align-right"></i><span>Right</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="insertUnorderedList" title="Bullet List"><i class="fas fa-list-ul"></i><span>Bullets</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="insertOrderedList" title="Numbered List"><i class="fas fa-list-ol"></i><span>Numbers</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="insertTable" title="Insert Table"><i class="fas fa-table"></i><span>Table</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="insertYoutube" title="Embed YouTube"><i class="fab fa-youtube"></i><span>YouTube</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="insertHorizontalRule" title="Divider"><i class="fas fa-minus"></i><span>Divider</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="undo" title="Undo"><i class="fas fa-undo"></i><span>Undo</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="redo" title="Redo"><i class="fas fa-redo"></i><span>Redo</span></button>
+                    <button type="button" class="ceditor-pop-item" data-command="toggleHTML" title="HTML Source"><i class="fas fa-code"></i><span>HTML</span></button>
+                </div>
             </div>
         `;
     }
 
+    closePopovers() {
+        this.toolbar.querySelectorAll('.ceditor-popover.open').forEach(p => p.classList.remove('open'));
+        this.toolbar.querySelectorAll('[data-popover-toggle].active').forEach(b => b.classList.remove('active'));
+    }
+
     bindEvents() {
-        const buttons = this.toolbar.querySelectorAll('.ceditor-btn');
+        const buttons = this.toolbar.querySelectorAll('[data-command]');
+
+        this.toolbar.querySelectorAll('[data-popover-toggle]').forEach(toggle => {
+            toggle.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const name = toggle.getAttribute('data-popover-toggle');
+                const pop = this.toolbar.querySelector(`[data-popover="${name}"]`);
+                const wasOpen = pop && pop.classList.contains('open');
+                this.closePopovers();
+                if (pop && !wasOpen) {
+                    pop.classList.add('open');
+                    toggle.classList.add('active');
+                }
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!this.wrapper.contains(e.target)) {
+                this.closePopovers();
+            }
+        });
 
         buttons.forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
-
                 const command = btn.getAttribute('data-command');
-                let value = btn.getAttribute('data-value') || null;
+                const value = btn.getAttribute('data-value') || null;
 
                 if (command === 'createLink') {
-                    value = prompt('링크 URL을 입력하세요 (URL):', 'https://');
-                    if (!value) return;
-                    const trimmed = value.trim();
+                    this.closePopovers();
+                    const url = prompt('링크 URL을 입력하세요 (URL):', 'https://');
+                    if (!url) return;
+                    const trimmed = url.trim();
                     if (!/^(https?:\/\/|\/)/i.test(trimmed)) {
                         alert('http://, https:// 또는 / 로 시작하는 안전한 URL만 입력할 수 있습니다.');
                         return;
                     }
-
                     this.contentArea.focus();
                     const selection = window.getSelection();
                     const selectedText = selection.toString() || trimmed;
@@ -147,26 +190,31 @@ class CEditor {
                 }
 
                 if (command === 'insertImage') {
+                    this.closePopovers();
                     this.handleImageUpload();
                     return;
                 }
 
                 if (command === 'insertFile') {
+                    this.closePopovers();
                     this.handleFileUpload();
                     return;
                 }
 
                 if (command === 'insertYoutube') {
+                    this.closePopovers();
                     this.handleYoutubeEmbed();
                     return;
                 }
 
                 if (command === 'insertTable') {
+                    this.closePopovers();
                     this.handleTableInsert();
                     return;
                 }
 
                 if (command === 'toggleHTML') {
+                    this.closePopovers();
                     this.toggleHTMLMode(btn);
                     return;
                 }
@@ -176,8 +224,21 @@ class CEditor {
                 document.execCommand(command, false, value);
                 this.contentArea.focus();
                 this.updateToolbarState(buttons);
+                if (btn.classList.contains('ceditor-pop-item')) {
+                    this.closePopovers();
+                }
             });
         });
+
+        const blockSelect = this.toolbar.querySelector('[data-role="blockformat"]');
+        if (blockSelect) {
+            blockSelect.addEventListener('change', (e) => {
+                if (this.isHTMLMode) return;
+                const tag = e.target.value;
+                this.contentArea.focus();
+                document.execCommand('formatBlock', false, tag);
+            });
+        }
 
         const fontSizeSelect = this.toolbar.querySelector('[data-role="fontsize"]');
         if (fontSizeSelect) {
@@ -191,13 +252,13 @@ class CEditor {
                 document.execCommand('fontSize', false, '7');
                 document.execCommand('styleWithCSS', false, true);
 
-                const fontElements = this.contentArea.querySelectorAll('font[size="7"]');
-                fontElements.forEach(el => {
+                this.contentArea.querySelectorAll('font[size="7"]').forEach(el => {
                     el.removeAttribute('size');
                     el.style.fontSize = size;
                 });
 
                 e.target.value = '';
+                this.closePopovers();
             });
         }
 
@@ -233,7 +294,7 @@ class CEditor {
                 for (const file of e.dataTransfer.files) {
                     if (file.type.startsWith('image/')) {
                         await this.uploadImageFile(file);
-                    } else {
+                    } else if (this.options.fileUploadUrl) {
                         await this.uploadAttachmentFile(file);
                     }
                 }
@@ -242,7 +303,10 @@ class CEditor {
 
         this.contentArea.addEventListener('keyup', () => this.updateToolbarState(buttons));
         this.contentArea.addEventListener('mouseup', () => this.updateToolbarState(buttons));
-        this.contentArea.addEventListener('click', () => this.updateToolbarState(buttons));
+        this.contentArea.addEventListener('click', () => {
+            this.closePopovers();
+            this.updateToolbarState(buttons);
+        });
     }
 
     updateToolbarState(buttons) {
