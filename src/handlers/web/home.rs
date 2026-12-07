@@ -55,6 +55,14 @@ pub async fn index(
     .fetch_all(&state.db)
     .await?;
 
+    let latest_citems = if crate::services::citem_service::is_citem_enabled(&state.db).await {
+        crate::services::citem_service::list_latest_active_items(&state.db, 8)
+            .await
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
     let settings = settings_service::load_all(&state.db).await;
     let base_trimmed = auth.base_url.trim_end_matches('/');
     let canonical_url = format!("{}/", base_trimmed);
@@ -70,6 +78,7 @@ pub async fn index(
         context! {
             latest_notices => latest_notices,
             latest_free => latest_free,
+            latest_citems => latest_citems,
             canonical_url => canonical_url,
             json_ld => json_ld,
             ..base

@@ -16,6 +16,8 @@ pub struct CItemProduct {
     pub file_name: String,
     pub description_html: String,
     pub download_count: i64,
+    #[sqlx(default)]
+    pub view_count: i64,
     pub download_days: i64,
     pub is_active: i64,
     pub created_at: String,
@@ -65,6 +67,9 @@ pub async fn ensure_citem_schema(pool: &SqlitePool) {
     let _ = sqlx::query("ALTER TABLE plugin_citem_items ADD COLUMN download_days INTEGER NOT NULL DEFAULT 30")
         .execute(pool)
         .await;
+    let _ = sqlx::query("ALTER TABLE plugin_citem_items ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0")
+        .execute(pool)
+        .await;
     let _ = sqlx::query("ALTER TABLE plugin_citem_orders ADD COLUMN expires_at TEXT NOT NULL DEFAULT ''")
         .execute(pool)
         .await;
@@ -86,23 +91,53 @@ pub async fn is_citem_enabled(pool: &SqlitePool) -> bool {
 pub async fn list_active_items(
     pool: &SqlitePool,
     target_filter: Option<&str>,
+    sort_by: &str,
 ) -> Result<Vec<CItemProduct>, AppError> {
     ensure_citem_schema(pool).await;
     let target = target_filter.unwrap_or("").trim();
+    let order_sql = match sort_by {
+        "downloads" => "ORDER BY download_count DESC, id DESC",
+        "views" => "ORDER BY view_count DESC, id DESC",
+        _ => "ORDER BY id DESC",
+    };
     if !target.is_empty() && target != "all" {
-        Ok(sqlx::query_as::<_, CItemProduct>(
-            "SELECT * FROM plugin_citem_items WHERE is_active = 1 AND target_app = ? ORDER BY id DESC",
-        )
-        .bind(target)
-        .fetch_all(pool)
-        .await?)
+        let sql = format!(
+            "SELECT * FROM plugin_citem_items WHERE is_active = 1 AND target_app = ? {}",
+            order_sql
+        );
+        Ok(sqlx::query_as::<_, CItemProduct>(&sql)
+            .bind(target)
+            .fetch_all(pool)
+            .await?)
     } else {
-        Ok(sqlx::query_as::<_, CItemProduct>(
-            "SELECT * FROM plugin_citem_items WHERE is_active = 1 ORDER BY id DESC",
-        )
-        .fetch_all(pool)
-        .await?)
+        let sql = format!(
+            "SELECT * FROM plugin_citem_items WHERE is_active = 1 {}",
+            order_sql
+        );
+        Ok(sqlx::query_as::<_, CItemProduct>(&sql)
+            .fetch_all(pool)
+            .await?)
     }
+}
+
+pub async fn list_latest_active_items(
+    pool: &SqlitePool,
+    limit: i64,
+) -> Result<Vec<CItemProduct>, AppError> {
+    ensure_citem_schema(pool).await;
+    Ok(sqlx::query_as::<_, CItemProduct>(
+        "SELECT * FROM plugin_citem_items WHERE is_active = 1 ORDER BY id DESC LIMIT ?",
+    )
+    .bind(limit.clamp(1, 50))
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn increment_view_count(pool: &SqlitePool, item_id: i64) {
+    let _ = sqlx::query("UPDATE plugin_citem_items SET view_count = view_count + 1 WHERE id = ?")
+        .bind(item_id)
+        .execute(pool)
+        .await;
 }
 
 pub async fn list_all_items(pool: &SqlitePool) -> Result<Vec<CItemProduct>, AppError> {

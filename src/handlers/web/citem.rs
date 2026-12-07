@@ -22,6 +22,7 @@ use crate::state::AppState;
 #[derive(Debug, Deserialize)]
 pub struct CItemListQuery {
     pub target: Option<String>,
+    pub sort: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -94,7 +95,8 @@ pub async fn citem_list_page(
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
     let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
     let target = q.target.as_deref().unwrap_or("all");
-    let items = citem_service::list_active_items(&state.db, Some(target)).await?;
+    let sort_by = q.sort.as_deref().unwrap_or("latest");
+    let items = citem_service::list_active_items(&state.db, Some(target), sort_by).await?;
 
     let tpl = crate::services::theme_service::resolve_template(&theme, "citem/list.html");
     let html = state.render_template(
@@ -102,6 +104,7 @@ pub async fn citem_list_page(
         context! {
             items => items,
             active_target => target,
+            sort_by => sort_by,
             page_title => "CItem Market",
             ..base
         },
@@ -118,9 +121,11 @@ pub async fn citem_detail_page(
     if !citem_service::is_citem_enabled(&state.db).await {
         return Err(AppError::NotFound("CItem Market is not enabled.".into()));
     }
-    let item = citem_service::get_item_by_slug(&state.db, &slug)
+    let mut item = citem_service::get_item_by_slug(&state.db, &slug)
         .await?
         .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
+    citem_service::increment_view_count(&state.db, item.id).await;
+    item.view_count += 1;
 
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
     let (theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
@@ -174,9 +179,11 @@ pub async fn citem_order_submit(
     };
     auth.verify_csrf(form.csrf_token.as_deref())?;
 
-    let item = citem_service::get_item_by_slug(&state.db, &slug)
+    let mut item = citem_service::get_item_by_slug(&state.db, &slug)
         .await?
         .ok_or_else(|| AppError::NotFound("Item not found.".into()))?;
+    citem_service::increment_view_count(&state.db, item.id).await;
+    item.view_count += 1;
 
     if citem_service::get_active_order_access(&state.db, member.id, item.id).await.is_some() {
         return Ok(Redirect::to("/mypage/citem").into_response());
