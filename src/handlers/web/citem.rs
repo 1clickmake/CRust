@@ -197,8 +197,13 @@ async fn create_citem_polar_checkout_url(
     if !cfg.polar_enabled || cfg.polar_access_token.is_empty() {
         return Err(AppError::BadRequest("Polar payment is not configured by admin.".into()));
     }
-    if item.polar_product_id.trim().is_empty() {
-        return Err(AppError::BadRequest("Polar Product ID is missing for this item.".into()));
+    let product_id = if !cfg.coffee_product_id.trim().is_empty() {
+        cfg.coffee_product_id.trim()
+    } else {
+        item.polar_product_id.trim()
+    };
+    if product_id.is_empty() {
+        return Err(AppError::BadRequest("Sponsor/결제 설정에 Polar Product ID가 설정되어 있지 않습니다.".into()));
     }
 
     let origin = infer_origin(headers, state);
@@ -212,7 +217,7 @@ async fn create_citem_polar_checkout_url(
 
     let (checkout_id, checkout_url) = payment_service::create_polar_checkout(
         &cfg,
-        item.polar_product_id.trim(),
+        product_id,
         item.price_cents,
         &member.mb_email,
         &success_url,
@@ -458,12 +463,24 @@ pub async fn admin_citem_page(
         None
     };
 
+    let pay_cfg = payment_service::load_config(&state.db).await;
+    let polar_ready = pay_cfg.polar_enabled
+        && !pay_cfg.polar_access_token.trim().is_empty()
+        && !pay_cfg.coffee_product_id.trim().is_empty();
+    let paypal_ready = pay_cfg.paypal_enabled
+        && !pay_cfg.paypal_client_id.trim().is_empty()
+        && !pay_cfg.paypal_client_secret.trim().is_empty();
+    let payment_ready = polar_ready || paypal_ready;
+
     let html = state.render_template(
         "admin/citem.html",
         context! {
             items => items,
             orders => orders,
             edit_item => edit_item,
+            polar_ready => polar_ready,
+            paypal_ready => paypal_ready,
+            payment_ready => payment_ready,
             saved => q.saved.as_deref().unwrap_or("") == "1",
             ..base
         },
@@ -562,6 +579,21 @@ pub async fn admin_citem_save(
     );
     let clean_desc = board_service::sanitize_editor_html(&description_html);
     let price_cents = (price_usd.max(0.0) * 100.0).round() as i64;
+    let pay_cfg = payment_service::load_config(&state.db).await;
+    let polar_ready = pay_cfg.polar_enabled
+        && !pay_cfg.polar_access_token.trim().is_empty()
+        && !pay_cfg.coffee_product_id.trim().is_empty();
+    let paypal_ready = pay_cfg.paypal_enabled
+        && !pay_cfg.paypal_client_id.trim().is_empty()
+        && !pay_cfg.paypal_client_secret.trim().is_empty();
+    if price_cents > 0 && !polar_ready && !paypal_ready {
+        return Err(AppError::BadRequest(
+            "유료 상품(0 초과 금액)을 등록하려면 먼저 Sponsor 플러그인 설정에서 Polar 또는 PayPal 결제 설정을 완료해 주세요.".into(),
+        ));
+    }
+    if polar_product_id.trim().is_empty() && !pay_cfg.coffee_product_id.trim().is_empty() {
+        polar_product_id = pay_cfg.coffee_product_id.trim().to_string();
+    }
 
     citem_service::save_item(
         &state.db,

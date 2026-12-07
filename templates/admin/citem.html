@@ -13,7 +13,7 @@
     </div>
     <div style="display:flex; gap:8px;">
         <a href="/citem" target="_blank" class="btn"><i class="fas fa-external-link-alt"></i> 마켓 보기</a>
-        <a href="/admin/payment" class="btn"><i class="fas fa-credit-card"></i> Polar 설정</a>
+        <a href="/admin/plugins/sponsor/settings" class="btn"><i class="fas fa-credit-card"></i> Sponsor 결제 설정</a>
     </div>
 </div>
 
@@ -53,26 +53,34 @@
                 <input type="url" name="demo_url" class="input" style="width:100%; box-sizing:border-box;" value="{{ edit_item.demo_url if edit_item else '' }}" placeholder="https://...">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">Polar Product ID (유료 시 필수)</label>
-                <input type="text" name="polar_product_id" class="input" style="width:100%; box-sizing:border-box;" value="{{ edit_item.polar_product_id if edit_item else '' }}" placeholder="Polar 대시보드 상품 UUID">
-                <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">※ Polar 상품 UUID 1개만 있어도 아래 입력한 가격(USD)이 결제창에 그대로 적용됩니다.</div>
-            </div>
-            <div>
                 <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">가격 (USD, 0이면 무료)</label>
-                <input type="number" step="0.01" min="0" name="price_usd" class="input" style="width:100%; box-sizing:border-box;" value="{% if edit_item %}{{ edit_item.price_cents / 100 }}{% else %}0{% endif %}">
-            </div>
-            <div>
-                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">썸네일 이미지 (png/jpg/webp)</label>
-                <input type="file" name="thumbnail" accept="image/*" class="input" style="width:100%; box-sizing:border-box;">
+                <input type="number" step="0.01" min="0" name="price_usd" id="citemPriceUsd" class="input" style="width:100%; box-sizing:border-box;" value="{% if edit_item %}{{ edit_item.price_cents / 100 }}{% else %}0{% endif %}">
             </div>
             <div>
                 <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">다운로드 가능 기간 (일, 기본 30일)</label>
                 <input type="number" min="1" max="3650" name="download_days" class="input" style="width:100%; box-sizing:border-box;" value="{% if edit_item %}{{ edit_item.download_days }}{% else %}30{% endif %}">
             </div>
             <div>
+                <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">썸네일 이미지 (png/jpg/webp)</label>
+                <input type="file" name="thumbnail" accept="image/*" class="input" style="width:100%; box-sizing:border-box;">
+            </div>
+            <div>
                 <label style="display:block; font-size:12.5px; font-weight:700; margin-bottom:6px;">배포 파일 (ZIP 등, 구매자 전용)</label>
                 <input type="file" name="package_file" class="input" style="width:100%; box-sizing:border-box;">
             </div>
+        </div>
+
+        <div style="padding:10px 14px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:12.5px;">
+            <div>
+                {% if payment_ready %}
+                <span style="color:#10b981; font-weight:700;">✅ Sponsor 결제 설정 자동 연동됨</span>
+                <span style="color:var(--muted); margin-left:6px;">({% if polar_ready %}Polar.sh{% endif %}{% if polar_ready and paypal_ready %} + {% endif %}{% if paypal_ready %}PayPal{% endif %})</span>
+                {% else %}
+                <span style="color:#f87171; font-weight:700;">⚠️ Sponsor 결제 설정 없음</span>
+                <span style="color:var(--muted); margin-left:6px;">현재 무료(0원) 상품만 등록 가능하며, 유료(0 초과) 등록 시 오류가 발생합니다.</span>
+                {% endif %}
+            </div>
+            <a href="/admin/plugins/sponsor/settings" style="font-size:12px; font-weight:700; color:var(--primary); text-decoration:none;">설정 바로가기 →</a>
         </div>
 
         <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px;">
@@ -186,6 +194,14 @@ var citemEditor = new CEditor("#ceditor-citem-desc", {
 });
 citemEditor.setHTML(document.getElementById("citem_desc").value || "");
 function submitCItemForm() {
+    var paymentReady = {{ 'true' if payment_ready else 'false' }};
+    var priceEl = document.getElementById("citemPriceUsd");
+    var priceVal = priceEl ? parseFloat(priceEl.value || "0") : 0;
+    if (!paymentReady && !isNaN(priceVal) && priceVal > 0) {
+        alert("유료 상품(0 초과 금액)을 등록하려면 먼저 Sponsor 플러그인 설정에서 Polar 또는 PayPal 결제 설정을 완료해 주세요.");
+        if (priceEl) priceEl.focus();
+        return false;
+    }
     document.getElementById("citem_desc").value = citemEditor.getHTML();
     return true;
 }
