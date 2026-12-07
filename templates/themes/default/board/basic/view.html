@@ -211,7 +211,7 @@ async function rbReportTarget(targetType, targetId) {
     alert("{{ t('report.submitted') }}");
 }
 (function() {
-    const counts = { {% if file_counts %}{% for k, v in file_counts %}"{{ k }}": {{ v }}{% if not loop.last %},{% endif %}{% endfor %}{% endif %} };
+    const counts = { {% if file_counts %}{% for k in file_counts %}"{{ k }}": {{ file_counts[k] }}{% if not loop.last %},{% endif %}{% endfor %}{% endif %} };
     document.querySelectorAll('.ceditor-file-card, .asamiya-file-card').forEach(card => {
         const dlBtn = card.querySelector('a.btn-download');
         if (dlBtn) {
