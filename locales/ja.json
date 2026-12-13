@@ -54,7 +54,7 @@
     "btn_login": "ログイン",
     "btn_boards": "掲示板を見る",
     "stack_title": "稼働中のコアスタック",
-    "default_account_hint": "初期管理者: admin / admin1234 (ログイン後に必ず変更してください)",
+    "default_account_hint": "初期管理者: admin (パスワードは init_password.txt に生成されます。ログイン後に必ず変更してください)",
     "board_warning_title": "デザインテーマの変更が必要です",
     "board_warning_desc": "現在、初期セットアップ完了(success)テーマが適用されています。掲示板をご利用になるには管理ダッシュボードで 'default' テーマに変更してください！"
   },

@@ -54,7 +54,7 @@
     "btn_login": "Sign In",
     "btn_boards": "Browse Boards",
     "stack_title": "Running Core Stack",
-    "default_account_hint": "Default Super Admin: admin / admin1234 (Please change after login)",
+    "default_account_hint": "Initial Super Admin: admin (password generated in init_password.txt; please change after login)",
     "board_warning_title": "Theme Change Required",
     "board_warning_desc": "The setup welcome (success) theme is currently active. Please switch to the 'default' theme in the Admin Dashboard to use the boards!"
   },

@@ -189,7 +189,10 @@ pub async fn install_from_registry(
     std::fs::create_dir_all(&install_dir)
         .map_err(|e| AppError::Internal(format!("Failed to create plugin directory: {}", e)))?;
 
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
     let manifest_url = format!("{}/{}/plugin.json", base, folder);
     let manifest_text = client
         .get(&manifest_url)
@@ -411,4 +414,18 @@ pub async fn render_slot_html(pool: &SqlitePool, slot_name: &str, board_table: O
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugin_registry_allowlist_blocks_untrusted_urls() {
+        assert!(validate_allowed_registry_url("https://raw.githubusercontent.com/1clickmake/crust_plugin/main").is_ok());
+        assert!(validate_allowed_registry_url("https://github.com/1clickmake/crust_plugin/releases").is_ok());
+        assert!(validate_allowed_registry_url("http://127.0.0.1:8080/evil").is_err());
+        assert!(validate_allowed_registry_url("http://169.254.169.254/latest/meta-data").is_err());
+        assert!(validate_allowed_registry_url("https://evil.example.com/crust_plugin").is_err());
+    }
 }

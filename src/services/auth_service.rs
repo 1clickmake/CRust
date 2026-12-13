@@ -356,3 +356,22 @@ pub async fn logout_session(pool: &SqlitePool, session_id: &str) -> Result<(), A
         .await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_rate_limit_backoff_and_clear() {
+        let ip = "198.51.100.250";
+        let user = "test_lockout_user";
+        clear_login_fail(ip, user);
+        assert!(check_login_lock(ip, user).is_ok());
+        for _ in 0..5 {
+            record_login_fail(ip, user);
+        }
+        assert!(check_login_lock(ip, user).is_err());
+        clear_login_fail(ip, user);
+        assert!(check_login_lock(ip, user).is_ok());
+    }
+}

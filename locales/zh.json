@@ -54,7 +54,7 @@
     "btn_login": "立即登录",
     "btn_boards": "浏览版块",
     "stack_title": "运行中的核心架构",
-    "default_account_hint": "默认超级管理员: admin / admin1234 (登录后请务必修改密码)",
+    "default_account_hint": "默认超级管理员: admin (初始密码已生成于 init_password.txt，登录后请务必修改密码)",
     "board_warning_title": "需要切换外观主题",
     "board_warning_desc": "当前正在使用初始安装欢迎(success)主题。如需使用版块功能，请前往管理控制台将主题切换为 'default'！"
   },

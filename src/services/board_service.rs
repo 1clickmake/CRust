@@ -1166,3 +1166,17 @@ pub async fn build_list_meta(
 
     (thumbs, extras)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_editor_html_strips_xss() {
+        let dirty = "<p>Hello</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">";
+        let clean = sanitize_editor_html(dirty);
+        assert!(clean.contains("<p>Hello</p>"));
+        assert!(!clean.contains("<script>"));
+        assert!(!clean.contains("onerror"));
+    }
+}

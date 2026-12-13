@@ -97,6 +97,11 @@ pub async fn oauth_start(
         ));
     }
 
+    if !state.config.server.dev_mode && state.config.security.public_base_url.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "OAuth requires security.public_base_url to be configured in production mode.".into(),
+        ));
+    }
     let origin = infer_origin(&headers, &state);
     let redirect_uri = format!("{}/auth/oauth/{}/callback", origin, provider);
     let state_nonce = auth_service::generate_random_token();
@@ -155,6 +160,11 @@ pub async fn oauth_callback(
         return Err(AppError::Forbidden("This social login provider is currently disabled.".into()));
     }
 
+    if !state.config.server.dev_mode && state.config.security.public_base_url.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "OAuth requires security.public_base_url to be configured in production mode.".into(),
+        ));
+    }
     let origin = infer_origin(&headers, &state);
     let redirect_uri = format!("{}/auth/oauth/{}/callback", origin, provider);
     let client = reqwest::Client::new();

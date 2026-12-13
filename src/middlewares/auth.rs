@@ -223,3 +223,28 @@ async fn check_ip_access(pool: &sqlx::SqlitePool, client_ip: &str) -> Result<(),
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{HeaderMap, HeaderValue};
+
+    #[test]
+    fn extract_client_ip_trusts_only_configured_proxies() {
+        let trusted = vec!["127.0.0.1".to_string(), "::1".to_string()];
+        let mut h = HeaderMap::new();
+        h.insert("x-forwarded-for", HeaderValue::from_static("9.9.9.9, 203.0.113.5"));
+
+        // Untrusted public peer cannot spoof XFF
+        let pub_peer: std::net::SocketAddr = "198.51.100.10:12345".parse().unwrap();
+        assert_eq!(extract_client_ip(Some(pub_peer), &h, &trusted), "198.51.100.10");
+
+        // Trusted loopback uses last XFF hop
+        let loop_peer: std::net::SocketAddr = "127.0.0.1:44321".parse().unwrap();
+        assert_eq!(extract_client_ip(Some(loop_peer), &h, &trusted), "203.0.113.5");
+
+        // Trusted loopback prefers X-Real-IP
+        h.insert("x-real-ip", HeaderValue::from_static("192.0.2.77"));
+        assert_eq!(extract_client_ip(Some(loop_peer), &h, &trusted), "192.0.2.77");
+    }
+}
