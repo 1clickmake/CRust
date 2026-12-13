@@ -65,17 +65,7 @@ async fn resolve_sponsor_amount_usd(
 }
 
 fn infer_origin(headers: &HeaderMap, state: &AppState) -> String {
-    let proto = headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("http");
-    let host = headers
-        .get("x-forwarded-host")
-        .or_else(|| headers.get("host"))
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| format!("{}:{}", state.config.server.host, state.config.server.port));
-    format!("{}://{}", proto, host)
+    crate::handlers::web::seo::resolve_base_url(headers, state)
 }
 
 pub async fn admin_payment_page(
@@ -89,7 +79,7 @@ pub async fn admin_payment_page(
     let (_theme, base) = build_base_context(&state, &auth, Some(csrf), None).await?;
     let cfg = payment_service::load_config(&state.db).await;
     let orders = payment_service::list_recent_orders(&state.db).await;
-    let origin = infer_origin(&headers, &state);
+    let origin = crate::handlers::web::seo::resolve_base_url(&headers, &state);
 
     let html = state.render_template(
         "admin/payment.html",
@@ -181,7 +171,15 @@ pub async fn api_polar_checkout(
         .or_else(|| auth.member.as_ref().map(|m| m.mb_email.clone()))
         .unwrap_or_default();
 
-    let origin = infer_origin(&headers, &state);
+    let origin = match crate::handlers::web::seo::resolve_public_origin(&headers, &state) {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            );
+        }
+    };
     let success_url = format!("{}/payment/complete?provider=polar&checkout_id={{CHECKOUT_ID}}", origin);
 
     let meta = json!({
@@ -312,7 +310,15 @@ pub async fn api_paypal_checkout(
         .or_else(|| auth.member.as_ref().map(|m| m.mb_email.clone()))
         .unwrap_or_default();
 
-    let origin = infer_origin(&headers, &state);
+    let origin = match crate::handlers::web::seo::resolve_public_origin(&headers, &state) {
+        Ok(o) => o,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": e.to_string() })),
+            );
+        }
+    };
     let return_url = format!("{}/api/payment/paypal/return", origin);
     let cancel_url = format!("{}/board/pro_apply", origin);
 

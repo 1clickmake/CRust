@@ -14,17 +14,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 
 fn infer_origin(headers: &HeaderMap, state: &AppState) -> String {
-    let proto = headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("http");
-    let host = headers
-        .get("x-forwarded-host")
-        .or_else(|| headers.get("host"))
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| format!("{}:{}", state.config.server.host, state.config.server.port));
-    format!("{}://{}", proto, host)
+    crate::handlers::web::seo::resolve_base_url(headers, state)
 }
 
 #[derive(Deserialize)]
