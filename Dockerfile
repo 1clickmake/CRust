@@ -23,7 +23,11 @@ COPY locales ./locales
 COPY config.example.toml ./config.example.toml
 
 RUN mkdir -p /app/uploads /app/data \
-    && cp /app/config.example.toml /app/config.toml
+    && cp /app/config.example.toml /app/config.toml \
+    && useradd --system --no-create-home --shell /usr/sbin/nologin crust \
+    && chown -R crust:crust /app
+
+USER crust
 
 EXPOSE 3000
 

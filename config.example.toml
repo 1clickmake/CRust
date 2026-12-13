@@ -25,5 +25,7 @@ max_file_size_mb = 20
 [security]
 session_cookie_name = "rb_session"
 session_ttl_hours = 168
-# Set to true when serving over HTTPS
-cookie_secure = false
+# Set to false only for plain-HTTP non-localhost development
+cookie_secure = true
+public_base_url = ""
+trusted_proxies = ["127.0.0.1", "::1"]

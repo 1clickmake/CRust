@@ -193,6 +193,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/uploads/{*key}", get(api::download::serve_upload_asset))
         .fallback(error::fallback_handler)
         .layer(DefaultBodyLimit::max(max_body))
+        .layer(from_fn_with_state(state.clone(), rate_limit_middleware))
+        .layer(from_fn_with_state(state.clone(), security_headers_middleware))
         .layer(from_fn_with_state(state.clone(), visitor_logger_middleware))
         .layer(from_fn(error::error_page_middleware))
         .with_state(state);
@@ -201,9 +203,97 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("🚀 CRust 서버 시작: http://{} (활성 테마: {})", addr, active_theme_name);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await?;
 
     Ok(())
+}
+
+static API_RATE_LIMIT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Vec<i64>>>> =
+    std::sync::OnceLock::new();
+
+async fn rate_limit_middleware(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let path = req.uri().path();
+    let is_limited_route = req.method() == axum::http::Method::POST
+        && (path == "/member/login"
+            || path == "/member/register"
+            || path == "/api/editor/upload"
+            || path == "/api/editor/file-upload"
+            || path == "/api/reports");
+    if is_limited_route {
+        let peer = req
+            .extensions()
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0);
+        let ip = crate::middlewares::auth::extract_client_ip(
+            peer,
+            req.headers(),
+            &state.config.security.trusted_proxies,
+        );
+        let now = chrono::Utc::now().timestamp();
+        let lock = API_RATE_LIMIT.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+        let over_limit = {
+            let mut map = lock.lock().unwrap();
+            if map.len() > 2048 {
+                map.retain(|_, v| v.iter().any(|&t| now - t < 60));
+            }
+            let hits = map.entry(ip).or_default();
+            hits.retain(|&t| now - t < 60);
+            if hits.len() >= 30 {
+                true
+            } else {
+                hits.push(now);
+                false
+            }
+        };
+        if over_limit {
+            return axum::response::IntoResponse::into_response((
+                axum::http::StatusCode::TOO_MANY_REQUESTS,
+                "Too many requests. Please slow down.",
+            ));
+        }
+    }
+    next.run(req).await
+}
+
+async fn security_headers_middleware(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let is_https = crate::middlewares::auth::effective_cookie_secure(&state, req.headers());
+    let mut resp = next.run(req).await;
+    let h = resp.headers_mut();
+    h.insert(
+        axum::http::header::X_CONTENT_TYPE_OPTIONS,
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    h.insert(
+        axum::http::header::X_FRAME_OPTIONS,
+        axum::http::HeaderValue::from_static("SAMEORIGIN"),
+    );
+    h.insert(
+        axum::http::header::REFERRER_POLICY,
+        axum::http::HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    h.insert(
+        axum::http::HeaderName::from_static("permissions-policy"),
+        axum::http::HeaderValue::from_static("geolocation=(), microphone=(), camera=()"),
+    );
+    h.insert(
+        axum::http::header::CONTENT_SECURITY_POLICY,
+        axum::http::HeaderValue::from_static("frame-ancestors 'self'; base-uri 'self'; form-action 'self'"),
+    );
+    if is_https {
+        h.insert(
+            axum::http::header::STRICT_TRANSPORT_SECURITY,
+            axum::http::HeaderValue::from_static("max-age=31536000; includeSubDomains"),
+        );
+    }
+    resp
 }
 
 async fn visitor_logger_middleware(
@@ -220,19 +310,16 @@ async fn visitor_logger_middleware(
         && !path.ends_with(".jpg")
         && !path.ends_with(".svg")
     {
+        let peer = req
+            .extensions()
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0);
         let headers = req.headers();
-        let ip = headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.split(',').next())
-            .map(|s| s.trim().to_string())
-            .or_else(|| {
-                headers
-                    .get("x-real-ip")
-                    .and_then(|v| v.to_str().ok())
-                    .map(|s| s.trim().to_string())
-            })
-            .unwrap_or_else(|| "127.0.0.1".to_string());
+        let ip = crate::middlewares::auth::extract_client_ip(
+            peer,
+            headers,
+            &state.config.security.trusted_proxies,
+        );
 
         let ua = headers
             .get("user-agent")

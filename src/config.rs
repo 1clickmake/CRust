@@ -52,11 +52,19 @@ pub struct StorageConfig {
     pub s3: S3Config,
 }
 
+fn default_trusted_proxies() -> Vec<String> {
+    vec!["127.0.0.1".to_string(), "::1".to_string()]
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct SecurityConfig {
     pub session_cookie_name: String,
     pub session_ttl_hours: i64,
     pub cookie_secure: bool,
+    #[serde(default)]
+    pub public_base_url: String,
+    #[serde(default = "default_trusted_proxies")]
+    pub trusted_proxies: Vec<String>,
 }
 
 impl AppConfig {

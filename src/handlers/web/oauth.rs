@@ -34,17 +34,7 @@ pub struct OAuthCallbackQuery {
 }
 
 fn infer_origin(headers: &HeaderMap, state: &AppState) -> String {
-    let proto = headers
-        .get("x-forwarded-proto")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("http");
-    let host = headers
-        .get("x-forwarded-host")
-        .or_else(|| headers.get("host"))
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| format!("{}:{}", state.config.server.host, state.config.server.port));
-    format!("{}://{}", proto, host)
+    crate::handlers::web::seo::resolve_base_url(headers, state)
 }
 
 pub async fn admin_oauth_page(
@@ -117,7 +107,7 @@ pub async fn oauth_start(
     let cookie = Cookie::build((OAUTH_STATE_COOKIE, cookie_val))
         .path("/")
         .http_only(true)
-        .secure(state.config.security.cookie_secure)
+        .secure(crate::middlewares::auth::effective_cookie_secure(&state, &headers))
         .same_site(SameSite::Lax)
         .build();
 
@@ -192,7 +182,7 @@ pub async fn oauth_callback(
         ))
         .path("/")
         .http_only(true)
-        .secure(state.config.security.cookie_secure)
+        .secure(crate::middlewares::auth::effective_cookie_secure(&state, &headers))
         .same_site(SameSite::Lax)
         .build();
         jar = jar.add(sess_cookie);

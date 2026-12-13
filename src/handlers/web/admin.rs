@@ -1342,13 +1342,14 @@ pub async fn page_create_submit(
 
     let is_published = if form.is_published.is_some() { 1 } else { 0 };
 
+    let safe_html = crate::services::board_service::sanitize_editor_html(form.content_html.trim());
     sqlx::query(
         "INSERT INTO custom_pages (slug, title, content_html, is_published, created_at, updated_at)
          VALUES (?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))"
     )
     .bind(&slug)
     .bind(title)
-    .bind(form.content_html.trim())
+    .bind(&safe_html)
     .bind(is_published)
     .execute(&state.db)
     .await?;
@@ -1400,11 +1401,12 @@ pub async fn page_edit_submit(
     }
     let is_published = if form.is_published.is_some() { 1 } else { 0 };
 
+    let safe_html = crate::services::board_service::sanitize_editor_html(form.content_html.trim());
     sqlx::query(
         "UPDATE custom_pages SET title = ?, content_html = ?, is_published = ?, updated_at = datetime('now','localtime') WHERE slug = ?"
     )
     .bind(title)
-    .bind(form.content_html.trim())
+    .bind(&safe_html)
     .bind(is_published)
     .bind(&slug)
     .execute(&state.db)

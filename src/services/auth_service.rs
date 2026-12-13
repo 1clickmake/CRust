@@ -143,6 +143,53 @@ pub async fn register_member(
     Ok(member_id)
 }
 
+static LOGIN_GUARD: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, (u32, i64)>>> =
+    std::sync::OnceLock::new();
+
+fn check_login_lock(ip: &str, mb_id: &str) -> Result<(), AppError> {
+    let now = Utc::now().timestamp();
+    let key = format!("{}:{}", ip, mb_id.trim().to_ascii_lowercase());
+    let lock = LOGIN_GUARD.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let map = lock.lock().unwrap();
+    if let Some(&(_, until)) = map.get(&key) {
+        if until > now {
+            return Err(AppError::Forbidden(format!(
+                "Too many failed login attempts. Please wait {} seconds.",
+                until - now
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn record_login_fail(ip: &str, mb_id: &str) {
+    let now = Utc::now().timestamp();
+    let key = format!("{}:{}", ip, mb_id.trim().to_ascii_lowercase());
+    let lock = LOGIN_GUARD.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let mut map = lock.lock().unwrap();
+    if map.len() > 4096 {
+        map.retain(|_, &mut (_, u)| u > now);
+    }
+    let entry = map.entry(key).or_insert((0, 0));
+    entry.0 = entry.0.saturating_add(1);
+    let wait = match entry.0 {
+        5..=7 => 60,
+        8..=11 => 300,
+        n if n >= 12 => 900,
+        _ => 0,
+    };
+    if wait > 0 {
+        entry.1 = now + wait;
+    }
+}
+
+fn clear_login_fail(ip: &str, mb_id: &str) {
+    let key = format!("{}:{}", ip, mb_id.trim().to_ascii_lowercase());
+    if let Some(lock) = LOGIN_GUARD.get() {
+        lock.lock().unwrap().remove(&key);
+    }
+}
+
 pub async fn login_member(
     pool: &SqlitePool,
     events: &EventBus,
@@ -152,19 +199,29 @@ pub async fn login_member(
     user_agent: &str,
     ttl_hours: i64,
 ) -> Result<(Member, String, String, i64), AppError> {
-    let member = sqlx::query_as::<_, Member>(
+    check_login_lock(ip, mb_id)?;
+
+    let member = match sqlx::query_as::<_, Member>(
         "SELECT * FROM members WHERE mb_id = ? AND deleted_at IS NULL",
     )
     .bind(mb_id.trim())
     .fetch_optional(pool)
     .await?
-    .ok_or_else(|| AppError::Unauthorized(crate::i18n::tr_default("err.invalid_credentials", &[])))?;
+    {
+        Some(m) => m,
+        None => {
+            record_login_fail(ip, mb_id);
+            return Err(AppError::Unauthorized(crate::i18n::tr_default("err.invalid_credentials", &[])));
+        }
+    };
 
     if !verify_password(plain_pw, &member.mb_password) {
+        record_login_fail(ip, mb_id);
         return Err(AppError::Unauthorized(
             crate::i18n::tr_default("err.invalid_credentials", &[]),
         ));
     }
+    clear_login_fail(ip, mb_id);
 
     if member.is_blocked != 0 {
         return Err(AppError::Forbidden(crate::i18n::tr_default("err.banned_account", &[])));

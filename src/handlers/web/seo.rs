@@ -6,6 +6,10 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 
 pub fn resolve_base_url(headers: &HeaderMap, state: &AppState) -> String {
+    let fixed = state.config.security.public_base_url.trim().trim_end_matches('/');
+    if !fixed.is_empty() && (fixed.starts_with("https://") || fixed.starts_with("http://")) {
+        return fixed.to_string();
+    }
     let proto = headers
         .get("x-forwarded-proto")
         .and_then(|v| v.to_str().ok())
@@ -14,13 +18,14 @@ pub fn resolve_base_url(headers: &HeaderMap, state: &AppState) -> String {
         .unwrap_or("http");
 
     let host_header = headers
-        .get("x-forwarded-host")
-        .or_else(|| headers.get("host"))
+        .get("host")
         .and_then(|v| v.to_str().ok());
 
     if let Some(host) = host_header {
-        let clean_host = host.split(',').next().unwrap_or(host).trim();
-        if !clean_host.is_empty() && !clean_host.contains('/') && !clean_host.contains('\\') {
+        let clean_host = host.trim();
+        if !clean_host.is_empty()
+            && !clean_host.chars().any(|c| c.is_whitespace() || matches!(c, '/' | '\\' | '@' | '?' | '#'))
+        {
             return format!("{}://{}", proto, clean_host);
         }
     }

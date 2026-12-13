@@ -108,15 +108,32 @@ pub async fn list_installed(pool: &SqlitePool) -> Vec<InstalledPlugin> {
     .unwrap_or_default()
 }
 
-pub async fn fetch_registry(registry_url: Option<&str>) -> Result<PluginRegistry, AppError> {
-    let url = registry_url
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .unwrap_or(DEFAULT_REGISTRY_URL);
+fn validate_allowed_registry_url(raw: &str) -> Result<String, AppError> {
+    let u = raw.trim().trim_end_matches('/');
+    const ALLOWED_PREFIXES: &[&str] = &[
+        "https://raw.githubusercontent.com/1clickmake/crust_plugin",
+        "https://github.com/1clickmake/crust_plugin",
+    ];
+    if !ALLOWED_PREFIXES.iter().any(|p| u == *p || u.starts_with(&format!("{}/", p))) {
+        return Err(AppError::BadRequest(
+            "Only official HTTPS plugin registry URLs (1clickmake/crust_plugin) are allowed.".into(),
+        ));
+    }
+    Ok(u.to_string())
+}
 
-    let client = reqwest::Client::new();
+pub async fn fetch_registry(registry_url: Option<&str>) -> Result<PluginRegistry, AppError> {
+    let url = match registry_url.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(u) => validate_allowed_registry_url(u)?,
+        None => DEFAULT_REGISTRY_URL.to_string(),
+    };
+
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| AppError::Internal(e.to_string()))?;
     let resp = client
-        .get(url)
+        .get(&url)
         .header("User-Agent", "CRust-Plugin-Manager/2.0")
         .timeout(std::time::Duration::from_secs(10))
         .send()
@@ -147,10 +164,10 @@ pub async fn install_from_registry(
         return Err(AppError::BadRequest(crate::i18n::tr_default("err.invalid_plugin_id", &[])));
     }
 
-    let base = raw_base_url
-        .map(|s| s.trim().trim_end_matches('/'))
-        .filter(|s| !s.is_empty())
-        .unwrap_or("https://raw.githubusercontent.com/1clickmake/crust_plugin/main");
+    let base = match raw_base_url.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(u) => validate_allowed_registry_url(u)?,
+        None => "https://raw.githubusercontent.com/1clickmake/crust_plugin/main".to_string(),
+    };
 
     let registry_url = format!("{}/registry.json", base);
     let reg = fetch_registry(Some(&registry_url)).await?;

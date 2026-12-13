@@ -64,6 +64,7 @@ pub async fn login_page(
 pub async fn login_submit(
     State(state): State<AppState>,
     auth: AuthContext,
+    headers: axum::http::HeaderMap,
     jar: CookieJar,
     Form(form): Form<LoginForm>,
 ) -> Result<impl IntoResponse, AppError> {
@@ -86,7 +87,7 @@ pub async fn login_submit(
     ))
     .path("/")
     .http_only(true)
-    .secure(state.config.security.cookie_secure)
+    .secure(crate::middlewares::auth::effective_cookie_secure(&state, &headers))
     .same_site(SameSite::Lax)
     .build();
 

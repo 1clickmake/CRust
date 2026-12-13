@@ -71,6 +71,60 @@ pub fn ensure_csrf_cookie(auth: &AuthContext, jar: CookieJar) -> (CookieJar, Str
     (jar.add(cookie), token)
 }
 
+pub fn extract_client_ip(
+    peer: Option<std::net::SocketAddr>,
+    headers: &axum::http::HeaderMap,
+    trusted_proxies: &[String],
+) -> String {
+    let peer_ip = peer.map(|a| a.ip());
+    let is_trusted_peer = match peer_ip {
+        Some(ip) => {
+            ip.is_loopback()
+                || trusted_proxies
+                    .iter()
+                    .any(|p| p.trim().parse::<std::net::IpAddr>().map(|tp| tp == ip).unwrap_or(false))
+        }
+        None => false,
+    };
+    if is_trusted_peer {
+        if let Some(v) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+            let f = v.trim();
+            if f.parse::<std::net::IpAddr>().is_ok() {
+                return f.to_string();
+            }
+        }
+        if let Some(v) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            if let Some(last) = v.rsplit(',').next() {
+                let f = last.trim();
+                if f.parse::<std::net::IpAddr>().is_ok() {
+                    return f.to_string();
+                }
+            }
+        }
+    }
+    peer_ip.map(|ip| ip.to_string()).unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+pub fn effective_cookie_secure(state: &AppState, headers: &axum::http::HeaderMap) -> bool {
+    if !state.config.security.cookie_secure {
+        return false;
+    }
+    let proto_https = headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("https"))
+        .unwrap_or(false);
+    if !proto_https {
+        if let Some(host) = headers.get("host").and_then(|v| v.to_str().ok()) {
+            let h = host.split(':').next().unwrap_or("").trim();
+            if h.eq_ignore_ascii_case("localhost") || h == "127.0.0.1" {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 impl FromRequestParts<AppState> for AuthContext {
     type Rejection = AppError;
 
@@ -83,13 +137,11 @@ impl FromRequestParts<AppState> for AuthContext {
             .get(&state.config.security.session_cookie_name)
             .map(|c| c.value().to_string());
 
-        let client_ip = parts
-            .headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.split(',').next())
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|| "127.0.0.1".to_string());
+        let peer = parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0);
+        let client_ip = extract_client_ip(peer, &parts.headers, &state.config.security.trusted_proxies);
 
         let user_agent = parts
             .headers

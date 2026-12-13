@@ -66,7 +66,19 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         .await?;
 
     if member_count == 0 {
-        let pw_hash = auth_service::hash_password("admin1234")?;
+        let init_pw = std::env::var("CRUST_INITIAL_ADMIN_PASSWORD")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| s.len() >= 8)
+            .unwrap_or_else(|| {
+                use rand::{distributions::Alphanumeric, Rng};
+                rand::thread_rng()
+                    .sample_iter(&Alphanumeric)
+                    .take(16)
+                    .map(char::from)
+                    .collect()
+            });
+        let pw_hash = auth_service::hash_password(&init_pw)?;
         sqlx::query(
             "INSERT INTO members (mb_id, mb_password, mb_name, mb_email, mb_level, mb_point)
              VALUES (?, ?, ?, ?, 10, 10000)",
@@ -77,7 +89,26 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         .bind("admin@localhost")
         .execute(pool)
         .await?;
-        tracing::info!("Seeded initial administrator account (admin / admin1234).");
+        let pw_path = std::path::Path::new("init_password.txt");
+        #[cfg(unix)]
+        {
+            use std::io::Write;
+            use std::os::unix::fs::OpenOptionsExt;
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(pw_path)
+            {
+                let _ = f.write_all(format!("admin:{}\n", init_pw).as_bytes());
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = std::fs::write(pw_path, format!("admin:{}\n", init_pw));
+        }
+        tracing::info!("Seeded initial administrator account (admin). Initial password written to init_password.txt (chmod 0600).");
     }
 
     // 2. Seed initial board group and default boards
