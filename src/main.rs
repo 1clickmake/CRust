@@ -200,6 +200,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_state(state);
 
     let addr = format!("{}:{}", cfg.server.host, cfg.server.port);
+    if !cfg.server.dev_mode && cfg.security.public_base_url.trim().is_empty() {
+        tracing::warn!("security.public_base_url is empty in production mode; configure it (e.g. https://forum.example.com) to lock OAuth and sitemap URLs.");
+    }
     tracing::info!("🚀 CRust 서버 시작: http://{} (활성 테마: {})", addr, active_theme_name);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;

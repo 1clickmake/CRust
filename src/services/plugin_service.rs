@@ -96,6 +96,8 @@ pub struct PluginManifest {
     pub slots: Vec<PluginSlotDef>,
     #[serde(default)]
     pub admin_settings: Vec<PluginSettingField>,
+    #[serde(default)]
+    pub sha256: std::collections::HashMap<String, String>,
 }
 
 pub async fn list_installed(pool: &SqlitePool) -> Vec<InstalledPlugin> {
@@ -233,6 +235,16 @@ pub async fn install_from_registry(
         {
             if r.status().is_success() {
                 if let Ok(bytes) = r.bytes().await {
+                    if let Some(expected_hex) = manifest.sha256.get(rel_clean) {
+                        use sha2::{Digest, Sha256};
+                        let actual_hex = hex::encode(Sha256::digest(&bytes));
+                        if !actual_hex.eq_ignore_ascii_case(expected_hex.trim()) {
+                            return Err(AppError::BadRequest(format!(
+                                "Plugin file SHA-256 mismatch for {}",
+                                rel_clean
+                            )));
+                        }
+                    }
                     let target = install_dir.join(rel_clean);
                     if let Some(parent) = target.parent() {
                         let _ = std::fs::create_dir_all(parent);

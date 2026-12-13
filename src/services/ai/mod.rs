@@ -419,6 +419,7 @@ pub async fn apply_plan_with_snapshot(
                 title,
                 content_html,
             } => {
+                let safe_html = crate::services::board_service::sanitize_editor_html(content_html.trim());
                 sqlx::query(
                     "INSERT INTO custom_pages (slug, title, content_html, is_published, updated_at)
                      VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)
@@ -426,7 +427,7 @@ pub async fn apply_plan_with_snapshot(
                 )
                 .bind(slug.trim())
                 .bind(title.trim())
-                .bind(content_html)
+                .bind(&safe_html)
                 .execute(pool)
                 .await?;
             }

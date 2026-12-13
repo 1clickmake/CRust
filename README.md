@@ -57,7 +57,7 @@ cargo run --release
 
 Open `http://127.0.0.1:3000` in your browser.
 
-- **Default Admin Account**: `admin` / `admin1234`
+- **Initial Admin Account**: `admin` (auto-generated random 16-char password saved to `init_password.txt` with `0600` permissions on first run, or set via `CRUST_INITIAL_ADMIN_PASSWORD`)
   > ⚠️ *Security Notice: Change the default administrator password immediately after first launch.*
 
 ---

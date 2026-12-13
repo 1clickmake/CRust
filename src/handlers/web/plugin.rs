@@ -127,6 +127,7 @@ pub async fn admin_plugin_settings_page(
             files: Vec::new(),
             slots: Vec::new(),
             admin_settings: Vec::new(),
+            sha256: HashMap::new(),
         });
     let saved_config: HashMap<String, String> =
         serde_json::from_str(&plugin.config_json).unwrap_or_default();
