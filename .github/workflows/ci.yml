@@ -24,3 +24,5 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          # sqlx-sqlite 0.8.6 pins libsqlite3-sys 0.30.1; ignore until sqlx upgrades
+          ignore: RUSTSEC-2026-0459
