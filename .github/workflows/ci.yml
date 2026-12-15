@@ -26,4 +26,5 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           # sqlx-sqlite 0.8.6 pins libsqlite3-sys 0.30.1 (RUSTSEC-2026-0459)
           # sqlx 0.8.6 lists sqlx-mysql (rsa 0.9.10, RUSTSEC-2023-0071) as an inactive optional dep in Cargo.lock (not compiled/linked)
-          ignore: RUSTSEC-2026-0459, RUSTSEC-2023-0071
+          # chrono 0.4.x is currently used with sqlx (RUSTSEC-2026-0543 unmaintained informational warning)
+          ignore: RUSTSEC-2026-0459, RUSTSEC-2023-0071, RUSTSEC-2026-0543
