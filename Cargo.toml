@@ -22,7 +22,7 @@ uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 argon2 = "0.5"
 rand = "0.8"
-ammonia = "4"
+ammonia = "4.2.7"
 regex = "1"
 async-trait = "0.1"
 bytes = "1"
