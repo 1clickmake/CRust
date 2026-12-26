@@ -18,6 +18,7 @@ pub struct AuthContext {
     pub lang_cookie: Option<String>,
     pub accept_lang: Option<String>,
     pub base_url: String,
+    pub cookie_secure: bool,
 }
 
 impl AuthContext {
@@ -66,6 +67,7 @@ pub fn ensure_csrf_cookie(auth: &AuthContext, jar: CookieJar) -> (CookieJar, Str
     let cookie = axum_extra::extract::cookie::Cookie::build(("rb_guest_csrf", token.clone()))
         .path("/")
         .http_only(true)
+        .secure(auth.cookie_secure)
         .same_site(axum_extra::extract::cookie::SameSite::Lax)
         .build();
     (jar.add(cookie), token)
@@ -161,6 +163,7 @@ impl FromRequestParts<AppState> for AuthContext {
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
         let base_url = crate::handlers::web::seo::resolve_base_url(&parts.headers, state);
+        let cookie_secure = effective_cookie_secure(state, &parts.headers);
 
         if let Some(sid) = session_cookie {
             if let Some((member, csrf_token)) =
@@ -180,6 +183,7 @@ impl FromRequestParts<AppState> for AuthContext {
                     lang_cookie,
                     accept_lang,
                     base_url,
+                    cookie_secure,
                 });
             }
         }
@@ -201,6 +205,7 @@ impl FromRequestParts<AppState> for AuthContext {
             lang_cookie,
             accept_lang,
             base_url,
+            cookie_secure,
         })
     }
 }

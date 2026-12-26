@@ -23,7 +23,7 @@ pub fn sanitize_editor_html(raw_html: &str) -> String {
     let mut tag_attrs: HashMap<&str, HashSet<&str>> = HashMap::new();
     tag_attrs.insert("a", HashSet::from(["href", "target", "class"]));
     tag_attrs.insert("img", HashSet::from(["src", "alt", "title", "width", "height", "style"]));
-    tag_attrs.insert("div", HashSet::from(["class", "style", "data-file-uuid", "contenteditable"]));
+    tag_attrs.insert("div", HashSet::from(["class", "style", "data-file-uuid"]));
     tag_attrs.insert("span", HashSet::from(["class", "style"]));
     tag_attrs.insert("p", HashSet::from(["style"]));
     tag_attrs.insert("font", HashSet::from(["style", "color", "face"]));
@@ -1173,10 +1173,11 @@ mod tests {
 
     #[test]
     fn sanitize_editor_html_strips_xss() {
-        let dirty = "<p>Hello</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">";
+        let dirty = "<p>Hello</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\"><div contenteditable=\"true\">Edit</div>";
         let clean = sanitize_editor_html(dirty);
         assert!(clean.contains("<p>Hello</p>"));
         assert!(!clean.contains("<script>"));
         assert!(!clean.contains("onerror"));
+        assert!(!clean.contains("contenteditable"));
     }
 }
