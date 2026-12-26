@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "rust_board"
-version = "2.2.1"
+version = "2.2.2"
 dependencies = [
  "ammonia",
  "argon2",
