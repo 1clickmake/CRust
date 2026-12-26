@@ -41,6 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let pool = db::init_db(&cfg.database).await?;
     let active_theme_name = theme_service::load_active_theme(&pool).await;
+    let setup_locked_flag = db::is_setup_locked(&pool).await;
 
     let storage = build_storage_backend(&cfg.storage);
     let events = Arc::new(EventBus::new(256));
@@ -55,6 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         events: events.clone(),
         jinja,
         i18n: i18n_data,
+        setup_locked: Arc::new(std::sync::atomic::AtomicBool::new(setup_locked_flag)),
     };
 
     // Background EventBus listener (extensible hook dispatcher)
@@ -193,6 +195,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/uploads/{*key}", get(api::download::serve_upload_asset))
         .fallback(error::fallback_handler)
         .layer(DefaultBodyLimit::max(max_body))
+        .layer(from_fn_with_state(state.clone(), setup_lock_middleware))
         .layer(from_fn_with_state(state.clone(), rate_limit_middleware))
         .layer(from_fn_with_state(state.clone(), security_headers_middleware))
         .layer(from_fn_with_state(state.clone(), visitor_logger_middleware))
@@ -203,12 +206,66 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !cfg.server.dev_mode && cfg.security.public_base_url.trim().is_empty() {
         tracing::warn!("security.public_base_url is empty in production mode; configure it (e.g. https://forum.example.com) to lock OAuth and sitemap URLs.");
     }
+    if setup_locked_flag {
+        tracing::warn!("Initial setup lock is ACTIVE: public access is restricted to /member/login until admin changes the generated password from init_password.txt.");
+    }
     tracing::info!("🚀 CRust 서버 시작: http://{} (활성 테마: {})", addr, active_theme_name);
 
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await?;
 
     Ok(())
+}
+
+fn is_allowed_during_setup_lock(path: &str) -> bool {
+    matches!(
+        path,
+        "/member/login"
+            | "/member/logout"
+            | "/member/profile"
+            | "/member/profile/password"
+            | "/favicon.ico"
+    ) || path.starts_with("/static/")
+        || path.starts_with("/theme-assets/")
+        || path.starts_with("/lang/")
+}
+
+async fn setup_lock_middleware(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    if !state.setup_locked.load(std::sync::atomic::Ordering::Relaxed) {
+        return next.run(req).await;
+    }
+
+    let path = req.uri().path();
+    if is_allowed_during_setup_lock(path) {
+        return next.run(req).await;
+    }
+
+    if path.starts_with("/api/") {
+        return axum::response::IntoResponse::into_response((
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            axum::Json(serde_json::json!({
+                "error": "Initial setup required. Administrator must change the generated password first."
+            })),
+        ));
+    }
+
+    if req.method() == axum::http::Method::GET
+        && !matches!(path, "/robots.txt" | "/sitemap.xml" | "/rss")
+        && !path.starts_with("/uploads/")
+    {
+        return axum::response::IntoResponse::into_response(axum::response::Redirect::to(
+            "/member/login",
+        ));
+    }
+
+    axum::response::IntoResponse::into_response((
+        axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        "Initial setup required. Administrator must sign in and change the default password first.",
+    ))
 }
 
 static API_RATE_LIMIT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Vec<i64>>>> =
@@ -351,4 +408,29 @@ async fn visitor_logger_middleware(
     }
 
     next.run(req).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_during_setup_lock;
+
+    #[test]
+    fn setup_lock_allowlist_permits_only_login_password_and_assets() {
+        assert!(is_allowed_during_setup_lock("/member/login"));
+        assert!(is_allowed_during_setup_lock("/member/logout"));
+        assert!(is_allowed_during_setup_lock("/member/profile"));
+        assert!(is_allowed_during_setup_lock("/member/profile/password"));
+        assert!(is_allowed_during_setup_lock("/static/app.css"));
+        assert!(is_allowed_during_setup_lock("/theme-assets/default/css/style.css"));
+        assert!(is_allowed_during_setup_lock("/lang/ko"));
+
+        assert!(!is_allowed_during_setup_lock("/"));
+        assert!(!is_allowed_during_setup_lock("/member/register"));
+        assert!(!is_allowed_during_setup_lock("/board/free"));
+        assert!(!is_allowed_during_setup_lock("/admin"));
+        assert!(!is_allowed_during_setup_lock("/api/notifications"));
+        assert!(!is_allowed_during_setup_lock("/uploads/foo.png"));
+        assert!(!is_allowed_during_setup_lock("/robots.txt"));
+        assert!(!is_allowed_during_setup_lock("/member/profile/update"));
+    }
 }

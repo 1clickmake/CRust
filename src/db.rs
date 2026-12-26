@@ -55,6 +55,16 @@ pub async fn init_db(cfg: &DatabaseConfig) -> Result<SqlitePool, Box<dyn std::er
     Ok(pool)
 }
 
+pub async fn is_setup_locked(pool: &SqlitePool) -> bool {
+    let row: Option<(String,)> =
+        sqlx::query_as("SELECT cf_value FROM site_configs WHERE cf_key = 'must_change_admin_pw'")
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+    matches!(row.as_ref().map(|(v,)| v.as_str()), Some("1"))
+}
+
 async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::Error>> {
     // 1. Seed initial admin account if members table is empty
     let sys_lang = crate::i18n::get_site_default_lang(pool).await;
@@ -66,18 +76,19 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         .await?;
 
     if member_count == 0 {
-        let init_pw = std::env::var("CRUST_INITIAL_ADMIN_PASSWORD")
+        let env_pw = std::env::var("CRUST_INITIAL_ADMIN_PASSWORD")
             .ok()
             .map(|s| s.trim().to_string())
-            .filter(|s| s.len() >= 8)
-            .unwrap_or_else(|| {
-                use rand::{distributions::Alphanumeric, Rng};
-                rand::thread_rng()
-                    .sample_iter(&Alphanumeric)
-                    .take(16)
-                    .map(char::from)
-                    .collect()
-            });
+            .filter(|s| s.len() >= 8);
+        let used_env_pw = env_pw.is_some();
+        let init_pw = env_pw.unwrap_or_else(|| {
+            use rand::{distributions::Alphanumeric, Rng};
+            rand::thread_rng()
+                .sample_iter(&Alphanumeric)
+                .take(16)
+                .map(char::from)
+                .collect()
+        });
         let pw_hash = auth_service::hash_password(&init_pw)?;
         sqlx::query(
             "INSERT INTO members (mb_id, mb_password, mb_name, mb_email, mb_level, mb_point)
@@ -87,6 +98,13 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         .bind(pw_hash)
         .bind(t("seed.admin_nick"))
         .bind("admin@localhost")
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "INSERT INTO site_configs (cf_key, cf_value) VALUES ('must_change_admin_pw', ?)
+             ON CONFLICT(cf_key) DO UPDATE SET cf_value = excluded.cf_value",
+        )
+        .bind(if used_env_pw { "0" } else { "1" })
         .execute(pool)
         .await?;
         let pw_path = std::path::Path::new("init_password.txt");
@@ -108,7 +126,11 @@ async fn seed_initial_data(pool: &SqlitePool) -> Result<(), Box<dyn std::error::
         {
             let _ = std::fs::write(pw_path, format!("admin:{}\n", init_pw));
         }
-        tracing::info!("Seeded initial administrator account (admin). Initial password written to init_password.txt (chmod 0600).");
+        if used_env_pw {
+            tracing::info!("Seeded initial administrator account (admin) using CRUST_INITIAL_ADMIN_PASSWORD.");
+        } else {
+            tracing::info!("Seeded initial administrator account (admin). Initial password written to init_password.txt (chmod 0600). Public access is locked until admin changes this password.");
+        }
     }
 
     // 2. Seed initial board group and default boards

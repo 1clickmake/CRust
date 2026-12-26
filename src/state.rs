@@ -6,6 +6,7 @@ use minijinja::Environment;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
@@ -18,6 +19,7 @@ pub struct AppState {
     pub events: Arc<EventBus>,
     pub jinja: Arc<Environment<'static>>,
     pub i18n: Arc<HashMap<String, HashMap<String, String>>>,
+    pub setup_locked: Arc<AtomicBool>,
 }
 
 impl AppState {

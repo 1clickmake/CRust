@@ -42,7 +42,12 @@ pub async fn login_page(
     Query(q): Query<PreviewQuery>,
 ) -> Result<impl IntoResponse, AppError> {
     if auth.member.is_some() {
-        return Ok((jar, Redirect::to("/")).into_response());
+        let dest = if state.setup_locked.load(std::sync::atomic::Ordering::Relaxed) {
+            "/member/profile"
+        } else {
+            "/"
+        };
+        return Ok((jar, Redirect::to(dest)).into_response());
     }
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
     let (theme, base) =
@@ -70,7 +75,7 @@ pub async fn login_submit(
 ) -> Result<impl IntoResponse, AppError> {
     auth.verify_csrf(form.csrf_token.as_deref())?;
 
-    let (_member, session_id, _csrf, _awarded) = auth_service::login_member(
+    let (member, session_id, _csrf, _awarded) = auth_service::login_member(
         &state.db,
         &state.events,
         &form.mb_id,
@@ -91,7 +96,15 @@ pub async fn login_submit(
     .same_site(SameSite::Lax)
     .build();
 
-    Ok((jar.add(cookie), Redirect::to("/")))
+    let redirect_to = if state.setup_locked.load(std::sync::atomic::Ordering::Relaxed)
+        && member.mb_level >= 10
+    {
+        "/member/profile"
+    } else {
+        "/"
+    };
+
+    Ok((jar.add(cookie), Redirect::to(redirect_to)))
 }
 
 pub async fn register_page(
@@ -101,7 +114,12 @@ pub async fn register_page(
     Query(q): Query<PreviewQuery>,
 ) -> Result<impl IntoResponse, AppError> {
     if auth.member.is_some() {
-        return Ok((jar, Redirect::to("/")).into_response());
+        let dest = if state.setup_locked.load(std::sync::atomic::Ordering::Relaxed) {
+            "/member/profile"
+        } else {
+            "/"
+        };
+        return Ok((jar, Redirect::to(dest)).into_response());
     }
     let settings = settings_service::load_all(&state.db).await;
     let (jar, csrf) = ensure_csrf_cookie(&auth, jar);
@@ -344,7 +362,21 @@ pub async fn profile_password_update(
     if !auth_service::verify_password(&form.current_password, &member.mb_password) {
         return Err(AppError::Forbidden(crate::i18n::tr_default("err.wrong_current_password", &[])));
     }
-    if form.new_password.len() < 4 {
+    let is_initial_admin_change =
+        state.setup_locked.load(std::sync::atomic::Ordering::Relaxed) && member.mb_level >= 10;
+    if is_initial_admin_change {
+        if form.new_password.len() < 8 {
+            return Err(AppError::BadRequest(
+                "Initial administrator password must be at least 8 characters long.".to_string(),
+            ));
+        }
+        if form.new_password == form.current_password {
+            return Err(AppError::BadRequest(
+                "New administrator password must be different from the initial password."
+                    .to_string(),
+            ));
+        }
+    } else if form.new_password.len() < 4 {
         return Err(AppError::BadRequest(
             crate::i18n::tr_default("err.password_min", &[]),
         ));
@@ -363,6 +395,22 @@ pub async fn profile_password_update(
     .bind(member.id)
     .execute(&state.db)
     .await?;
+
+    if is_initial_admin_change {
+        sqlx::query(
+            "INSERT INTO site_configs (cf_key, cf_value) VALUES ('must_change_admin_pw', '0')
+             ON CONFLICT(cf_key) DO UPDATE SET cf_value = '0'",
+        )
+        .execute(&state.db)
+        .await?;
+        state
+            .setup_locked
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        let _ = std::fs::remove_file("init_password.txt");
+        tracing::info!("Initial administrator password changed. Setup lock disabled and init_password.txt removed.");
+    } else if member.mb_level >= 10 {
+        let _ = std::fs::remove_file("init_password.txt");
+    }
 
     Ok(Redirect::to("/member/profile?msg=password_updated"))
 }
