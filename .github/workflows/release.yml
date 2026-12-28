@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build:
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +31,7 @@ jobs:
             archive: zip
             asset_tag: macos-arm64
             bin: rust_board
-          - os: macos-latest
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             archive: zip
             asset_tag: macos-x64
